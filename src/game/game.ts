@@ -88,6 +88,7 @@ export class MoonDashGame {
   private respawnFreezeTimer = 0;
   private lastWarningBoopTime = -10;
   private lastDroneBuzzTime = -10;
+  private lastRechargeChimeTime = -10;
   private lastFrameMs = 0;
   private dangerAmount = 0;
   private inRoverMode = false;
@@ -396,6 +397,14 @@ export class MoonDashGame {
         ? 'Push Stick UP/DOWN to Drive & Reverse · Hold DRIFT on turns!'
         : 'W/S Drive & Reverse · SHIFT + A/D to DRIFT · SPACE Jump!';
       this.hud.showBanner('MOON ROVER ENGAGED! 🚙', roverSub, 'good', 3400);
+    } else if (this.activeLevelNumber === 3) {
+      this.sfx.playCrystalChime();
+      this.hud.showBanner(
+        'CRYSTAL LASER CAVES 💎',
+        'Hide behind crystal pillars, dodge lasers & jetpack up the shaft!',
+        'info',
+        3100,
+      );
     } else {
       this.sfx.playAlienWakeup();
       this.hud.showBanner(
@@ -769,6 +778,29 @@ export class MoonDashGame {
     const activeRadius = this.inRoverMode ? this.rover.radius : this.player.radius;
 
     this.level.update(this.simTime, dt);
+
+    // Moving Crystal Walls collision (Level 3)
+    if (this.level.movingWalls) {
+      for (const wall of this.level.movingWalls) {
+        wall.resolveCollision(activePos, activeHeight, activeRadius);
+      }
+    }
+
+    // Jetpack Recharge Pads (Level 3 Vertical Crystal Shaft)
+    if (!this.inRoverMode && this.level.rechargePads) {
+      for (const pad of this.level.rechargePads) {
+        const dXZ = Math.hypot(activePos.x - pad.x, activePos.z - pad.z);
+        const dY = Math.abs(activePos.y - pad.y);
+        if (dXZ <= pad.radius && dY < 1.6) {
+          if (this.player.jetpackFuel < 0.96 && this.simTime - this.lastRechargeChimeTime > 0.6) {
+            this.lastRechargeChimeTime = this.simTime;
+            this.sfx.playCrystalChime();
+            this.vfx.spawnRingWave(new THREE.Vector3(pad.x, pad.y + 0.35, pad.z), '#ffe052', 4.2);
+          }
+          this.player.jetpackFuel = 1.0;
+        }
+      }
+    }
 
     for (const gate of this.level.laserGates) {
       if (gate.checkHit(activePos, activeHeight, activeRadius)) {

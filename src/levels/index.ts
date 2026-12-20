@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { LevelNumber } from '../game/progress';
 import { buildLevel1 } from './level1';
 import { buildLevel2 } from './level2';
+import { buildLevel3 } from './level3';
 import type { BuiltLevel } from './types';
 
 /**
@@ -45,6 +46,7 @@ export function buildLevelByNumber(levelNumber: LevelNumber): BuiltLevel {
     case 2:
       return buildLevel2();
     case 3:
+      return buildLevel3();
     case 4:
     default:
       return buildLevel1();
