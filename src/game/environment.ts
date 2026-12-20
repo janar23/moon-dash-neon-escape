@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { EnvironmentTheme } from '../levels/types';
 import { createEarthTexture } from './textures';
 
 export interface NeonSpaceEnvironment {
@@ -6,6 +7,7 @@ export interface NeonSpaceEnvironment {
   earth: THREE.Mesh;
   ringedPlanet: THREE.Group;
   starfield: THREE.Points;
+  setTheme: (theme: EnvironmentTheme) => void;
   update: (time: number, playerZ: number) => void;
 }
 
@@ -192,6 +194,63 @@ export function buildNeonSpaceEnvironment(scene: THREE.Scene): NeonSpaceEnvironm
     earth,
     ringedPlanet,
     starfield,
+    setTheme(theme: EnvironmentTheme) {
+      if (theme === 'caves') {
+        // Bright, readable glow-in-the-dark neon crystal caverns (emerald/violet glow!)
+        scene.background = new THREE.Color('#0c0824');
+        scene.fog = new THREE.FogExp2('#180f3d', 0.0062);
+        hemiLight.color.set('#7fffe0');
+        hemiLight.groundColor.set('#3d1c7a');
+        hemiLight.intensity = 1.45;
+        dirLight.color.set('#c4fff4');
+        dirLight.intensity = 1.3;
+        rimLight.color.set('#d154ff');
+        rimLight.intensity = 0.9;
+        earth.visible = false;
+        ringedPlanet.visible = false;
+        ridgeGroup.visible = false;
+        horizonCylinder.visible = false;
+        starfield.visible = true;
+      } else if (theme === 'mothership') {
+        // High-contrast Alien Mothership neon bridge & launch sky
+        scene.background = new THREE.Color('#09061a');
+        scene.fog = new THREE.FogExp2('#160b34', 0.0044);
+        hemiLight.color.set('#9be7ff');
+        hemiLight.groundColor.set('#4a145c');
+        hemiLight.intensity = 1.38;
+        dirLight.color.set('#dff2ff');
+        dirLight.intensity = 1.45;
+        rimLight.color.set('#ff38cc');
+        rimLight.intensity = 0.95;
+        earth.visible = true;
+        ringedPlanet.visible = true;
+        ridgeGroup.visible = false;
+        horizonCylinder.visible = true;
+        horizonMat.uniforms.uTopColor.value.set('#0a051d');
+        horizonMat.uniforms.uMidColor.value.set('#44105e');
+        horizonMat.uniforms.uBottomColor.value.set('#144a72');
+        starfield.visible = true;
+      } else {
+        // Default starry lunar space vista (Levels 1 & 2)
+        scene.background = new THREE.Color('#06091c');
+        scene.fog = new THREE.FogExp2('#0b1130', 0.005);
+        hemiLight.color.set('#78d7ff');
+        hemiLight.groundColor.set('#311a66');
+        hemiLight.intensity = 1.25;
+        dirLight.color.set('#cbeeff');
+        dirLight.intensity = 1.35;
+        rimLight.color.set('#ff56e8');
+        rimLight.intensity = 0.65;
+        earth.visible = true;
+        ringedPlanet.visible = true;
+        ridgeGroup.visible = true;
+        horizonCylinder.visible = true;
+        horizonMat.uniforms.uTopColor.value.set('#070b24');
+        horizonMat.uniforms.uMidColor.value.set('#2d1666');
+        horizonMat.uniforms.uBottomColor.value.set('#0e4d6c');
+        starfield.visible = true;
+      }
+    },
     update(time: number, playerZ: number) {
       group.position.z = playerZ;
       earth.rotation.y = time * 0.05;

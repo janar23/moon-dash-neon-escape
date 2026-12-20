@@ -1,5 +1,5 @@
 /**
- * Zero-asset procedural Web Audio sci-fi synthesizer for Moon Dash.
+ * Zero-asset procedural Web Audio sci-fi synthesizer for Moon Dash (Levels 1–4).
  * Unlocks cleanly on first user tap/click and supports instant muting.
  */
 export class SfxEngine {
@@ -12,9 +12,22 @@ export class SfxEngine {
   private jetpackGain: GainNode | null = null;
   private jetpackFilter: BiquadFilterNode | null = null;
 
+  // Continuous Moon Rover engine hum nodes
+  private roverOsc: OscillatorNode | null = null;
+  private roverSubOsc: OscillatorNode | null = null;
+  private roverGain: GainNode | null = null;
+  private roverFilter: BiquadFilterNode | null = null;
+
+  // Continuous drift tire skid synth nodes
+  private driftOsc: OscillatorNode | null = null;
+  private driftGain: GainNode | null = null;
+  private driftFilter: BiquadFilterNode | null = null;
+
   public unlock(): void {
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
 
       if (!this.ctx) {
@@ -38,13 +51,18 @@ export class SfxEngine {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.34, this.ctx.currentTime, 0.02);
     }
     if (muted) {
-      this.setJetpackThruster(false);
+      this.stopContinuousLoops();
     }
   }
 
   public toggleMute(): boolean {
     this.setMuted(!this.muted);
     return this.muted;
+  }
+
+  public stopContinuousLoops(): void {
+    this.setJetpackThruster(false);
+    this.setRoverEngine(false, 0, false);
   }
 
   public setJetpackThruster(active: boolean): void {
@@ -83,6 +101,87 @@ export class SfxEngine {
     }
   }
 
+  /**
+   * Smooth sci-fi electric Moon Rover hum + drift tire skid synth.
+   * Pitch scales cleanly with rover speed (0..1 normalized).
+   */
+  public setRoverEngine(active: boolean, speedNorm: number, drifting: boolean): void {
+    if (!this.ctx || !this.masterGain || this.muted) {
+      active = false;
+      drifting = false;
+    }
+    if (!this.ctx || !this.masterGain) return;
+
+    const now = this.ctx.currentTime;
+    const clampedSpeed = Math.max(0, Math.min(1.4, speedNorm));
+
+    if (active) {
+      if (!this.roverOsc) {
+        const osc = this.ctx.createOscillator();
+        const sub = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+        sub.type = 'sawtooth';
+        osc.frequency.value = 68;
+        sub.frequency.value = 34;
+        filter.type = 'lowpass';
+        filter.frequency.value = 260;
+        gain.gain.value = 0.0001;
+
+        osc.connect(filter);
+        sub.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start();
+        sub.start();
+
+        this.roverOsc = osc;
+        this.roverSubOsc = sub;
+        this.roverFilter = filter;
+        this.roverGain = gain;
+      }
+
+      const baseFreq = 64 + clampedSpeed * 125;
+      this.roverOsc!.frequency.setTargetAtTime(baseFreq, now, 0.05);
+      this.roverSubOsc!.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.05);
+      this.roverFilter!.frequency.setTargetAtTime(220 + clampedSpeed * 520, now, 0.05);
+      this.roverGain!.gain.setTargetAtTime(0.06 + Math.min(0.11, clampedSpeed * 0.09), now, 0.06);
+    } else if (this.roverGain) {
+      this.roverGain.gain.setTargetAtTime(0.0001, now, 0.06);
+    }
+
+    if (active && drifting) {
+      if (!this.driftOsc) {
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.value = 310;
+        filter.type = 'bandpass';
+        filter.frequency.value = 980;
+        filter.Q.value = 3.2;
+        gain.gain.value = 0.0001;
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start();
+
+        this.driftOsc = osc;
+        this.driftFilter = filter;
+        this.driftGain = gain;
+      }
+      this.driftOsc!.frequency.setTargetAtTime(280 + clampedSpeed * 180, now, 0.04);
+      this.driftFilter!.frequency.setTargetAtTime(860 + clampedSpeed * 540, now, 0.04);
+      this.driftGain!.gain.setTargetAtTime(0.11, now, 0.04);
+    } else if (this.driftGain) {
+      this.driftGain.gain.setTargetAtTime(0.0001, now, 0.05);
+    }
+  }
+
   private playTone(
     startFreq: number,
     endFreq: number,
@@ -118,6 +217,58 @@ export class SfxEngine {
   public playLaunchPad(): void {
     this.playTone(180, 920, 0.34, 'sawtooth', 0.18);
     this.playTone(360, 1240, 0.28, 'triangle', 0.22, 0.04);
+  }
+
+  public playDriftTurboPop(): void {
+    this.playTone(260, 880, 0.22, 'sawtooth', 0.2, 0);
+    this.playTone(520, 1360, 0.24, 'triangle', 0.22, 0.04);
+  }
+
+  public playTurboPadWhoosh(): void {
+    this.playTone(200, 1080, 0.28, 'sawtooth', 0.18, 0);
+    this.playTone(440, 1620, 0.26, 'sine', 0.22, 0.05);
+  }
+
+  public playDroneBuzz(): void {
+    this.playTone(360, 440, 0.1, 'sawtooth', 0.09, 0);
+    this.playTone(440, 320, 0.11, 'sawtooth', 0.08, 0.09);
+  }
+
+  public playCrystalChime(): void {
+    this.playTone(1046, 1568, 0.16, 'sine', 0.2, 0);
+    this.playTone(1318, 2093, 0.22, 'triangle', 0.18, 0.07);
+  }
+
+  public playSpotlightAlert(): void {
+    this.playTone(620, 940, 0.12, 'square', 0.14, 0);
+    this.playTone(940, 620, 0.12, 'square', 0.12, 0.11);
+  }
+
+  public playBossStomp(): void {
+    this.playTone(125, 36, 0.38, 'sawtooth', 0.32, 0);
+    this.playTone(84, 28, 0.42, 'triangle', 0.28, 0.04);
+  }
+
+  public playShockwaveBoom(): void {
+    this.playTone(190, 42, 0.44, 'sawtooth', 0.28, 0);
+    this.playTone(420, 95, 0.32, 'square', 0.14, 0.02);
+  }
+
+  public playBossWeakSpotAlert(): void {
+    this.playTone(740, 1110, 0.14, 'triangle', 0.22, 0);
+    this.playTone(1110, 1480, 0.22, 'sine', 0.24, 0.11);
+  }
+
+  public playBossFreezeStun(): void {
+    this.playTone(1320, 260, 0.22, 'sawtooth', 0.24, 0);
+    this.playTone(880, 1760, 0.2, 'triangle', 0.26, 0.06);
+    this.playTone(1760, 2349, 0.34, 'sine', 0.26, 0.16);
+  }
+
+  public playRoverEngage(): void {
+    this.playTone(180, 420, 0.18, 'sawtooth', 0.2, 0);
+    this.playTone(420, 840, 0.22, 'triangle', 0.24, 0.12);
+    this.playTone(840, 1260, 0.28, 'sine', 0.22, 0.24);
   }
 
   public playFreezeZap(): void {
@@ -180,10 +331,47 @@ export class SfxEngine {
     this.playTone(290, 620, 0.22, 'triangle', 0.22, 0.2);
   }
 
+  public playMedalFanfare(): void {
+    const notes = [587.33, 739.99, 880, 1174.66];
+    notes.forEach((freq, idx) => {
+      this.playTone(freq, freq * 1.02, 0.24, 'triangle', 0.22, idx * 0.09);
+    });
+  }
+
+  public playVisorUnlockSparkle(): void {
+    const notes = [880, 1108.73, 1318.51, 1760, 2217.46];
+    notes.forEach((freq, idx) => {
+      this.playTone(freq, freq * 1.01, 0.18, 'sine', 0.18, idx * 0.06);
+    });
+  }
+
   public playVictoryFanfare(): void {
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
     notes.forEach((freq, idx) => {
-      this.playTone(freq, freq * 1.01, idx === notes.length - 1 ? 0.55 : 0.18, 'triangle', 0.26, idx * 0.11);
+      this.playTone(
+        freq,
+        freq * 1.01,
+        idx === notes.length - 1 ? 0.55 : 0.18,
+        'triangle',
+        0.26,
+        idx * 0.11,
+      );
+    });
+  }
+
+  public playBossRocketFinaleJingle(): void {
+    // Rocket ignition rumble + upbeat celebratory dance melody!
+    this.playTone(90, 320, 0.9, 'sawtooth', 0.2, 0);
+    const melody = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
+    melody.forEach((freq, idx) => {
+      this.playTone(
+        freq,
+        freq * 1.01,
+        idx === melody.length - 1 ? 0.65 : 0.16,
+        idx % 2 === 0 ? 'triangle' : 'sine',
+        0.24,
+        0.18 + idx * 0.12,
+      );
     });
   }
 
@@ -195,7 +383,14 @@ export class SfxEngine {
   public playTutorialComplete(): void {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, idx) => {
-      this.playTone(freq, freq * 1.02, idx === notes.length - 1 ? 0.32 : 0.13, 'triangle', 0.22, idx * 0.08);
+      this.playTone(
+        freq,
+        freq * 1.02,
+        idx === notes.length - 1 ? 0.32 : 0.13,
+        'triangle',
+        0.22,
+        idx * 0.08,
+      );
     });
   }
 }

@@ -12,14 +12,33 @@
     <div id="app">
       <canvas id="game-canvas"></canvas>
 
-      <!-- Helmet Visor Frame & Edge VFX -->
+      <!-- Helmet Visor Frame & Edge VFX (tinted by selected Visor Color!) -->
       <div id="visor-layer" class="hidden" aria-hidden="true">
         <div class="visor-vignette"></div>
+        <div class="visor-shimmer"></div>
         <div class="visor-arc visor-arc-top"></div>
         <div class="visor-arc visor-arc-bottom"></div>
+
+        <!-- Moon Rover Cockpit / Windshield Frame (active in Rover mode) -->
+        <div id="rover-cockpit-frame" class="rover-cockpit-frame hidden">
+          <div class="rover-pillar rover-pillar-left"></div>
+          <div class="rover-pillar rover-pillar-right"></div>
+          <div class="rover-rollbar"></div>
+          <div class="rover-hood">
+            <div class="rover-headlight rover-headlight-left"></div>
+            <div class="rover-dash-pod">
+              <div id="rover-speed-readout" class="rover-speed-readout">0</div>
+              <div class="rover-speed-unit">KM/H</div>
+              <div id="rover-gear-pill" class="rover-gear-pill">DRIVE</div>
+            </div>
+            <div class="rover-headlight rover-headlight-right"></div>
+          </div>
+        </div>
+
         <div id="danger-glow" class="edge-glow danger-glow"></div>
         <div id="shield-glow" class="edge-glow shield-glow"></div>
         <div id="speed-glow" class="edge-glow speed-glow"></div>
+        <div id="drift-glow" class="edge-glow drift-glow"></div>
         <div id="respawn-flash" class="respawn-flash"></div>
         <div id="crosshair" class="crosshair">
           <span class="crosshair-dot"></span>
@@ -43,6 +62,10 @@
             <div class="stat-pill">
               <span class="stat-icon ice-icon">❄</span>
               <span id="hud-frozen" class="stat-value">0</span>
+            </div>
+            <div id="hud-medal-target" class="stat-pill medal-target-pill" title="Current Speed Medal Target">
+              <span id="hud-medal-icon">🥇</span>
+              <span id="hud-medal-time" class="stat-value">0:45</span>
             </div>
           </div>
 
@@ -79,12 +102,18 @@
             <span id="hud-zone" class="zone-badge">ZONE 1 · LAUNCH PAD</span>
             <span id="hud-distance" class="distance-label">520m TO ESCAPE PAD</span>
           </div>
-          <div class="progress-bar">
+          <div id="hud-progress-bar" class="progress-bar">
             <div id="hud-progress-fill" class="progress-fill"></div>
-            <div class="progress-marker" style="left: 39.4%" title="Checkpoint 1"></div>
-            <div class="progress-marker" style="left: 60.6%" title="Checkpoint 2"></div>
-            <div class="progress-goal" title="Escape Pad">🚀</div>
+            <div id="hud-progress-markers"></div>
+            <div class="progress-goal" title="Goal">🚀</div>
           </div>
+        </div>
+
+        <!-- Level 4 Boss Weak-Spot Alert Pill -->
+        <div id="boss-hud-pill" class="boss-hud-pill hidden" role="status" aria-live="polite">
+          <span class="boss-hud-icon">👾</span>
+          <span id="boss-hud-text" class="boss-hud-text">BOSS CORE OPEN! FREEZE IT [F / CLICK]!</span>
+          <span id="boss-stun-counter" class="boss-stun-counter">STUNS: 0</span>
         </div>
 
         <!-- Center Event Toast / Banner -->
@@ -98,11 +127,11 @@
           Click screen to lock mouse · Drag to look · Q / E to turn
         </div>
 
-        <!-- Bottom Status Meters: Jetpack, Freeze Ray, Power-Ups -->
+        <!-- Bottom Status Meters: Jetpack (or Drift Boost), Power-Ups, Freeze Ray -->
         <div class="hud-bottom">
           <div class="meter-card">
             <div class="meter-header">
-              <span>🚀 JETPACK</span>
+              <span id="hud-primary-meter-label">🚀 JETPACK</span>
               <span id="hud-jetpack-pct">100%</span>
             </div>
             <div class="meter-bar">
@@ -141,10 +170,14 @@
           <div class="joystick-base">
             <div id="joystick-knob" class="joystick-knob"></div>
           </div>
-          <div class="touch-label">MOVE</div>
+          <div id="touch-joy-label" class="touch-label">MOVE</div>
         </div>
 
         <div class="touch-actions">
+          <button id="touch-drift" class="touch-btn touch-btn-drift hidden" type="button">
+            <span class="touch-btn-icon">🔥</span>
+            <span class="touch-btn-text">DRIFT</span>
+          </button>
           <button id="touch-boost" class="touch-btn touch-btn-boost" type="button">
             <span class="touch-btn-icon">⚡</span>
             <span class="touch-btn-text">BOOST</span>
@@ -155,7 +188,7 @@
           </button>
           <button id="touch-jump" class="touch-btn touch-btn-jump" type="button">
             <span class="touch-btn-icon">🚀</span>
-            <span class="touch-btn-text">JUMP / JET</span>
+            <span id="touch-jump-text" class="touch-btn-text">JUMP / JET</span>
           </button>
         </div>
       </div>
@@ -187,30 +220,41 @@
       <!-- Title Overlay -->
       <div id="title-overlay" class="screen-overlay">
         <div class="overlay-card title-card">
-          <div class="level-tag">TEST LEVEL 1 · NEON CRATER RUN</div>
+          <div class="title-top-badges">
+            <div id="title-level-tag" class="level-tag">LEVEL 1 · NEON CRATER RUN</div>
+            <div id="title-trophy-badge" class="trophy-pill hidden">🏆 BOSS TROPHY</div>
+          </div>
+
           <h1 class="game-title">
             <span class="title-cyan">MOON DASH</span>
             <span class="title-magenta">NEON ALIEN ESCAPE</span>
           </h1>
-          <p class="title-tagline">
-            Jetpack over glowing craters, dodge neon lasers, freeze aliens, and reach the Escape Pad!
+          <p id="title-tagline" class="title-tagline">
+            Jetpack over glowing craters, drift the Moon Rover, sneak through crystal caves, and beat the Giant Alien Boss!
           </p>
 
-          <div class="control-chips">
-            <div class="chip"><span class="chip-key">WASD / 🕹</span> Move</div>
-            <div class="chip"><span class="chip-key">SPACE / 🚀</span> Jump + Jetpack</div>
-            <div class="chip"><span class="chip-key">CLICK / F / ❄</span> Freeze Ray</div>
-            <div class="chip"><span class="chip-key">B / ⚡</span> Speed Boost</div>
+          <div class="title-summary-bar">
+            <span class="summary-chip">★ <strong id="title-total-stars">0 / 80</strong> Stars</span>
+            <span class="summary-chip">🎨 Visor: <strong id="title-visor-name">Cyan Default</strong></span>
+            <span id="title-best-chip" class="summary-chip hidden">⏱ Best: <strong id="title-best-time">--:--.-</strong> <span id="title-best-medal"></span></span>
           </div>
 
-          <div id="title-best-row" class="best-row hidden">
-            <span>🏆 Best Time: <strong id="title-best-time">--:--.-</strong></span>
-            <span>★ Best Stars: <strong id="title-best-stars">0/20</strong></span>
+          <div id="title-control-chips" class="control-chips">
+            <div class="chip"><span class="chip-key">WASD / 🕹</span> Move / Drive</div>
+            <div class="chip"><span class="chip-key">SPACE / SHIFT</span> Jump · Jetpack · Drift</div>
+            <div class="chip"><span class="chip-key">CLICK / F / ❄</span> Freeze Ray</div>
+            <div class="chip"><span class="chip-key">B / ⚡</span> Speed Boost</div>
           </div>
 
           <div class="overlay-actions">
             <button id="btn-play" class="primary-cta" type="button">
               PLAY LEVEL 1
+            </button>
+            <button id="btn-title-levels" class="secondary-cta" type="button">
+              🗺 LEVELS
+            </button>
+            <button id="btn-title-visors" class="secondary-cta" type="button">
+              🎨 VISORS
             </button>
             <button id="btn-title-guide" class="secondary-cta" type="button">
               ❓ HOW TO PLAY
@@ -219,11 +263,70 @@
         </div>
       </div>
 
+      <!-- Level Select Modal -->
+      <div
+        id="levels-overlay"
+        class="screen-overlay modal-overlay hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="levels-modal-title"
+      >
+        <div class="overlay-card wide-modal-card">
+          <div class="modal-top-bar">
+            <div class="guide-heading-group">
+              <div class="guide-eyebrow">4-LEVEL NEON CAMPAIGN</div>
+              <h2 id="levels-modal-title" class="guide-title">SELECT LEVEL</h2>
+            </div>
+            <div class="modal-stars-pill">★ <strong id="levels-total-stars">0 / 80</strong></div>
+            <button id="btn-levels-close-x" class="guide-close-x" type="button" aria-label="Close Level Select">✕</button>
+          </div>
+
+          <div id="levels-grid" class="levels-grid"></div>
+
+          <div class="overlay-actions">
+            <button id="btn-levels-visors" class="secondary-cta" type="button">🎨 VISOR COLORS</button>
+            <button id="btn-levels-close" class="secondary-cta" type="button">BACK</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visor Colors Picker Modal -->
+      <div
+        id="visors-overlay"
+        class="screen-overlay modal-overlay hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="visors-modal-title"
+      >
+        <div class="overlay-card wide-modal-card">
+          <div class="modal-top-bar">
+            <div class="guide-heading-group">
+              <div class="guide-eyebrow">FREE STAR REWARDS</div>
+              <h2 id="visors-modal-title" class="guide-title">NEON VISOR COLORS</h2>
+            </div>
+            <div class="modal-stars-pill">★ <strong id="visors-total-stars">0 / 80</strong></div>
+            <button id="btn-visors-close-x" class="guide-close-x" type="button" aria-label="Close Visor Picker">✕</button>
+          </div>
+
+          <p class="modal-lead">
+            Collect Moon Stars across all 4 levels to unlock glowing helmet visor tints — switch anytime!
+          </p>
+
+          <div id="visors-grid" class="visors-grid"></div>
+
+          <div class="overlay-actions">
+            <button id="btn-visors-close" class="primary-cta guide-play-btn" type="button">DONE</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Pause Overlay -->
       <div id="pause-overlay" class="screen-overlay hidden">
         <div class="overlay-card compact-card">
+          <div id="pause-level-tag" class="level-tag">LEVEL 1 · NEON CRATER RUN</div>
           <h2 class="overlay-heading">PAUSED</h2>
-          <div class="control-chips">
+          <div id="pause-medals-strip" class="pause-medals-strip"></div>
+          <div id="pause-control-chips" class="control-chips">
             <div class="chip"><span class="chip-key">WASD / Arrows</span> Move</div>
             <div class="chip"><span class="chip-key">Mouse / Drag / Q-E</span> Look</div>
             <div class="chip"><span class="chip-key">Space / Shift</span> Jump &amp; Jetpack</div>
@@ -233,7 +336,8 @@
           <div class="overlay-actions">
             <button id="btn-resume" class="primary-cta" type="button">RESUME</button>
             <button id="btn-pause-guide" class="secondary-cta" type="button">❓ HOW TO PLAY</button>
-            <button id="btn-restart-pause" class="secondary-cta" type="button">RESTART LEVEL</button>
+            <button id="btn-restart-pause" class="secondary-cta" type="button">RESTART</button>
+            <button id="btn-pause-levels" class="secondary-cta" type="button">🗺 LEVELS</button>
           </div>
         </div>
       </div>
@@ -241,9 +345,17 @@
       <!-- Victory Overlay -->
       <div id="victory-overlay" class="screen-overlay hidden">
         <div class="overlay-card victory-card">
-          <div class="level-tag victory-tag">ESCAPE AIRLOCK REACHED!</div>
-          <h2 class="victory-title">MOON ESCAPE COMPLETE!</h2>
-          <div id="victory-new-best" class="new-best-pill hidden">🏆 NEW BEST TIME!</div>
+          <div id="victory-level-tag" class="level-tag victory-tag">ESCAPE AIRLOCK REACHED!</div>
+          <h2 id="victory-title" class="victory-title">MOON ESCAPE COMPLETE!</h2>
+
+          <div class="victory-badges-row">
+            <div id="victory-medal-pill" class="medal-pill">🥇 GOLD MEDAL</div>
+            <div id="victory-new-best" class="new-best-pill hidden">🏆 NEW BEST TIME!</div>
+            <div id="victory-medal-upgrade" class="upgrade-pill hidden">⬆ MEDAL UPGRADED!</div>
+            <div id="victory-boss-trophy" class="trophy-pill hidden">🏆 BOSS TROPHY EARNED!</div>
+          </div>
+
+          <div id="victory-unlock-notice" class="unlock-notice hidden"></div>
 
           <div class="victory-stats">
             <div class="v-stat">
@@ -259,14 +371,22 @@
               <div id="v-stars" class="v-stat-value">0/20</div>
             </div>
             <div class="v-stat">
-              <div class="v-stat-label">ALIENS FROZEN</div>
+              <div class="v-stat-label" id="v-frozen-label">ALIENS FROZEN</div>
               <div id="v-frozen" class="v-stat-value">0</div>
+            </div>
+            <div id="v-boss-stuns-card" class="v-stat hidden">
+              <div class="v-stat-label">BOSS STUNS</div>
+              <div id="v-boss-stuns" class="v-stat-value">0</div>
             </div>
           </div>
 
+          <div id="victory-medals-legend" class="pause-medals-strip"></div>
+
           <div class="overlay-actions">
+            <button id="btn-next-level" class="primary-cta hidden" type="button">NEXT LEVEL →</button>
             <button id="btn-play-again" class="primary-cta" type="button">PLAY AGAIN</button>
-            <button id="btn-back-title" class="secondary-cta" type="button">TITLE SCREEN</button>
+            <button id="btn-victory-levels" class="secondary-cta" type="button">🗺 LEVELS</button>
+            <button id="btn-back-title" class="secondary-cta" type="button">TITLE</button>
           </div>
         </div>
       </div>
@@ -302,7 +422,7 @@
             <button id="btn-guide-prev" class="guide-nav-btn" type="button">← Back</button>
             <div class="guide-dots-wrap">
               <div id="guide-dots" class="guide-dots"></div>
-              <div id="guide-page-counter" class="guide-page-counter">1 / 5</div>
+              <div id="guide-page-counter" class="guide-page-counter">1 / 6</div>
             </div>
             <button id="btn-guide-next" class="guide-nav-btn" type="button">Next →</button>
           </div>
