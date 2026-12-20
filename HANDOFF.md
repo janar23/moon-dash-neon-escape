@@ -1,7 +1,7 @@
 # Handoff
 
 ## Current Status
-**Test Level 1 — Neon Crater Run** is built, production-bundled, and verified in headless Chrome across desktop and tablet viewports.
+**Test Level 1 — Neon Crater Run** (including the interactive **6-step In-Game Tutorial Coach**, **5-page How to Play Field Guide**, and conflict-free desktop/tablet controls) is built, production-bundled, and verified in headless Chrome across desktop and tablet viewports.
 
 ## What Was Built
 - **Project & Neon Environment** (`package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `src/style.css`, `src/game/textures.ts`, `src/game/environment.ts`):
@@ -9,7 +9,10 @@
   - Dark starry space skybox with glowing Earth, neon ringed gas giant, nebula horizon glow, distant moon ridges, and high-readability lighting.
 - **First-Person Moon Controls, Visor HUD & Rear-View Mirror** (`src/game/player.ts`, `src/game/input.ts`, `src/game/rearMirror.ts`, `src/ui/hud.ts`):
   - Low-gravity lunar movement, coyote time, jump buffering, Low-Gravity Jetpack with fuel & recharge, Speed Boots turbo boost, and Shield protection.
-  - Full desktop controls (`WASD`/Arrows, Pointer Lock + click-drag + `Q`/`E` look fallback, `Space`/`Shift`, `Left Click`/`F`, `E`, `P`/`Esc`) and responsive tablet touch controls (virtual joystick, right-side drag-to-look, **JUMP / JET**, **FREEZE**, **BOOST** buttons, `touch-action: none`, plus manual **Touch UI** toggle).
+  - Full desktop controls (`WASD`/Arrows, Pointer Lock + click-drag + `Q`/`E` gentle turning, `Space`/`Shift`, `Left Click`/`F`, `B` Speed Boost, `P`/`Esc` — zero keybind conflicts) and responsive tablet touch controls (virtual joystick, right-side drag-to-look, **JUMP / JET**, **FREEZE**, **BOOST** buttons, `touch-action: none`, plus manual **Touch UI** toggle).
+  - **Interactive In-Game Tutorial Coach & How to Play Modal** (`src/ui/tutorial.ts`, `index.html`, `src/style.css`):
+    - Non-intrusive 6-step live Tutorial Coach (Move Forward, Look Around, Check Rear-View Mirror with glowing `REAR CAM` beacon, Jump & Jetpack with live sub-goals, Fire Freeze Ray, Speed Boost & Goal) with checkmark celebration, gentle procedural Web Audio chimes, dynamic Desktop/Touch copy, `Skip` button, and `localStorage` persistence (`moon_dash_tutorial_done_v1`).
+    - 5-page neon **HOW TO PLAY** modal accessible from Title Screen, Pause menu, and the top-right **`?`** HUD button, featuring a **Computer / Tablet** toggle, Next/Back + clickable step dots, keyboard navigation, and **Play With Tutorial / Replay Tutorial**.
   - **Real-Time Rear-View Visor Mirror**: backward-facing Three.js camera rendered to a `WebGLRenderTarget` and blitted horizontally flipped into the exact screen-space `#rear-mirror-window` scissor/viewport with danger border pulse when a chaser alien is close behind.
 - **Level 1 — Neon Crater Run** (`src/levels/types.ts`, `src/levels/level1.ts`):
   - Future-ready `BuiltLevel` interface cleanly structured for Levels 2–4.
@@ -31,6 +34,7 @@
 - Visual inspection fixes applied & re-verified:
   - Adjusted checkpoint respawn anchor (`z - 1.6`) and slimmed checkpoint floor strip so respawning places the player cleanly past the arch with an unobstructed view.
   - Refined Launch Pad ring thickness/opacity and banner toast vertical spacing.
+  - Verified full 6-step Tutorial Coach progression (`W` move, `E` turn with zero Speed Boost trigger, Rear-View Mirror `LOOK HERE!` beacon without obscuring mirror pixels, `Space` jump + jetpack, `F` freeze ray, `B` speed boost + `"YOU'RE READY! GO ESCAPE!"` toast), `?` replay, `Skip`, dynamic Touch UI text switching, and non-overlapping Tutorial Coach / How to Play modal layouts on Desktop (`1280x720`), Tablet Portrait (`820x1180`), and Tablet Landscape (`1024x768`).
 
 ## Known Limitations
 - Built bundle (`dist/assets/index-*.js`, ~573 kB / ~147 kB gzipped) includes Three.js in a single chunk; code-splitting is optional for later when Levels 2–4 are added.

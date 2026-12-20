@@ -51,12 +51,16 @@
             <div class="rear-mirror-header">
               <span class="rear-mirror-dot"></span>
               <span class="rear-mirror-label">REAR CAM</span>
+              <span id="rear-mirror-tut-pill" class="rear-mirror-tut-pill hidden">👀 LOOK HERE!</span>
               <span id="rear-mirror-alert" class="rear-mirror-alert">CLEAR</span>
             </div>
             <div id="rear-mirror-window" class="rear-mirror-window"></div>
           </div>
 
           <div class="hud-right-controls">
+            <button id="btn-hud-help" class="hud-btn hud-btn-help" type="button" title="How to Play & Replay Tutorial" aria-label="How to Play">
+              ?
+            </button>
             <button id="btn-touch-toggle" class="hud-btn" type="button" title="Toggle Touch Controls">
               📱 Touch UI
             </button>
@@ -91,7 +95,7 @@
 
         <!-- Pointer Lock / Look Hint (Desktop Only) -->
         <div id="look-hint" class="look-hint hidden">
-          Click screen to lock mouse · Drag to look · Q/E to turn
+          Click screen to lock mouse · Drag to look · Q / E to turn
         </div>
 
         <!-- Bottom Status Meters: Jetpack, Freeze Ray, Power-Ups -->
@@ -156,6 +160,30 @@
         </div>
       </div>
 
+      <!-- Interactive In-Game Tutorial Coach -->
+      <aside id="tutorial-coach" class="tutorial-coach hidden" aria-live="polite">
+        <div class="tut-header">
+          <span id="tut-step-badge" class="tut-step-badge">STEP 1 OF 6</span>
+          <div id="tut-dots" class="tut-dots" aria-hidden="true"></div>
+          <button id="btn-tut-skip" class="tut-skip-btn" type="button">Skip</button>
+        </div>
+        <div class="tut-body">
+          <div id="tut-icon" class="tut-icon" aria-hidden="true">🏃</div>
+          <div class="tut-text-wrap">
+            <div id="tut-title" class="tut-title">Move Forward</div>
+            <div id="tut-desc" class="tut-desc">Hold W or ↑ to run!</div>
+          </div>
+        </div>
+        <div id="tut-subgoals" class="tut-subgoals hidden"></div>
+        <div id="tut-progress-wrap" class="tut-progress-wrap hidden">
+          <div id="tut-progress-fill" class="tut-progress-fill"></div>
+        </div>
+        <div id="tut-footer" class="tut-footer hidden">
+          <button id="btn-tut-next" class="tut-next-btn" type="button">Got it! Next →</button>
+        </div>
+        <div id="tut-done-pill" class="tut-done-pill hidden">✓ NICE!</div>
+      </aside>
+
       <!-- Title Overlay -->
       <div id="title-overlay" class="screen-overlay">
         <div class="overlay-card title-card">
@@ -172,7 +200,7 @@
             <div class="chip"><span class="chip-key">WASD / 🕹</span> Move</div>
             <div class="chip"><span class="chip-key">SPACE / 🚀</span> Jump + Jetpack</div>
             <div class="chip"><span class="chip-key">CLICK / F / ❄</span> Freeze Ray</div>
-            <div class="chip"><span class="chip-key">E / ⚡</span> Speed Boost</div>
+            <div class="chip"><span class="chip-key">B / ⚡</span> Speed Boost</div>
           </div>
 
           <div id="title-best-row" class="best-row hidden">
@@ -180,9 +208,14 @@
             <span>★ Best Stars: <strong id="title-best-stars">0/20</strong></span>
           </div>
 
-          <button id="btn-play" class="primary-cta" type="button">
-            PLAY LEVEL 1
-          </button>
+          <div class="overlay-actions">
+            <button id="btn-play" class="primary-cta" type="button">
+              PLAY LEVEL 1
+            </button>
+            <button id="btn-title-guide" class="secondary-cta" type="button">
+              ❓ HOW TO PLAY
+            </button>
+          </div>
         </div>
       </div>
 
@@ -195,10 +228,11 @@
             <div class="chip"><span class="chip-key">Mouse / Drag / Q-E</span> Look</div>
             <div class="chip"><span class="chip-key">Space / Shift</span> Jump &amp; Jetpack</div>
             <div class="chip"><span class="chip-key">Click / F</span> Freeze Ray</div>
-            <div class="chip"><span class="chip-key">E</span> Speed Boost</div>
+            <div class="chip"><span class="chip-key">B</span> Speed Boost</div>
           </div>
           <div class="overlay-actions">
             <button id="btn-resume" class="primary-cta" type="button">RESUME</button>
+            <button id="btn-pause-guide" class="secondary-cta" type="button">❓ HOW TO PLAY</button>
             <button id="btn-restart-pause" class="secondary-cta" type="button">RESTART LEVEL</button>
           </div>
         </div>
@@ -233,6 +267,51 @@
           <div class="overlay-actions">
             <button id="btn-play-again" class="primary-cta" type="button">PLAY AGAIN</button>
             <button id="btn-back-title" class="secondary-cta" type="button">TITLE SCREEN</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step-by-Step How to Play Modal -->
+      <div
+        id="guide-overlay"
+        class="screen-overlay guide-overlay hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="guide-modal-title"
+      >
+        <div class="overlay-card guide-card">
+          <div class="guide-top-bar">
+            <div class="guide-heading-group">
+              <div class="guide-eyebrow">MOON DASH FIELD GUIDE</div>
+              <h2 id="guide-modal-title" class="guide-title">HOW TO PLAY</h2>
+            </div>
+
+            <div class="guide-mode-toggle" role="group" aria-label="Control Mode">
+              <button id="btn-guide-desktop" class="mode-pill active" type="button">💻 Computer</button>
+              <button id="btn-guide-tablet" class="mode-pill" type="button">📱 Tablet</button>
+            </div>
+
+            <button id="btn-guide-close-x" class="guide-close-x" type="button" aria-label="Close How to Play">
+              ✕
+            </button>
+          </div>
+
+          <div id="guide-page-body" class="guide-page-body"></div>
+
+          <div class="guide-pager">
+            <button id="btn-guide-prev" class="guide-nav-btn" type="button">← Back</button>
+            <div class="guide-dots-wrap">
+              <div id="guide-dots" class="guide-dots"></div>
+              <div id="guide-page-counter" class="guide-page-counter">1 / 5</div>
+            </div>
+            <button id="btn-guide-next" class="guide-nav-btn" type="button">Next →</button>
+          </div>
+
+          <div class="overlay-actions guide-actions">
+            <button id="btn-guide-play-tutorial" class="primary-cta guide-play-btn" type="button">
+              🚀 PLAY WITH TUTORIAL
+            </button>
+            <button id="btn-guide-close" class="secondary-cta" type="button">CLOSE</button>
           </div>
         </div>
       </div>

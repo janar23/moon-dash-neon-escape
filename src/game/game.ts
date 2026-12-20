@@ -10,6 +10,7 @@ import { RearViewMirror } from './rearMirror';
 import { buildLevel1 } from '../levels/level1';
 import type { BuiltLevel } from '../levels/types';
 import { HudManager } from '../ui/hud';
+import { HowToPlayModal, TutorialCoach, type TutorialStatusSnapshot } from '../ui/tutorial';
 
 export type GameState = 'title' | 'playing' | 'paused' | 'victory';
 
@@ -29,6 +30,10 @@ export interface GameDebugSnapshot {
   touchUiEnabled: boolean;
   muted: boolean;
   rearMirrorRect: { width: number; height: number; top: number; left: number };
+  tutorial: TutorialStatusSnapshot;
+  howToPlayOpen: boolean;
+  howToPlayPage: number;
+  howToPlayMode: 'desktop' | 'tablet';
 }
 
 export class MoonDashGame {
@@ -44,6 +49,8 @@ export class MoonDashGame {
   private readonly vfx: VfxManager;
   private readonly sfx: SfxEngine;
   private readonly hud: HudManager;
+  private readonly tutorial: TutorialCoach;
+  private readonly howToPlay: HowToPlayModal;
   private readonly input: InputController;
 
   private state: GameState = 'title';
@@ -97,6 +104,39 @@ export class MoonDashGame {
     this.sfx = new SfxEngine();
     this.hud = new HudManager();
 
+    this.tutorial = new TutorialCoach({
+      onStepComplete: () => this.sfx.playTutorialStepDone(),
+      onTutorialComplete: () => {
+        this.sfx.playTutorialComplete();
+        this.hud.showBanner(
+          "YOU'RE READY! GO ESCAPE! 🚀",
+          'Grab Shields & Stars and dash to the green Escape Airlock!',
+          'good',
+          3200,
+        );
+      },
+      onEnterBoostStep: () => {
+        this.player.manualBoostCooldown = 0;
+      },
+    });
+
+    this.howToPlay = new HowToPlayModal({
+      onPlayWithTutorial: (source) => {
+        this.sfx.unlock();
+        if (source === 'title') {
+          this.startNewRun(true);
+        } else {
+          this.tutorial.start(true);
+          this.setPlayingState();
+        }
+      },
+      onClose: (source) => {
+        if (source === 'gameplay') {
+          this.setPlayingState();
+        }
+      },
+    });
+
     this.input = new InputController(canvas, {
       onJumpPressed: () => this.player.queueJump(),
       onFreezePressed: () => this.fireFreezeRay(),
@@ -105,12 +145,18 @@ export class MoonDashGame {
       onPointerLockChange: (locked) => {
         this.hud.setPointerLockHint(locked, this.input.touchUiEnabled);
       },
+      onTouchUiChange: (enabled) => {
+        this.hud.setTouchToggleState(enabled);
+        this.hud.setPointerLockHint(this.input.isPointerLocked, enabled);
+        this.tutorial.setTouchUi(enabled);
+      },
     });
 
     this.currentSpawn.copy(this.level.startSpawn);
     this.bindUiButtons();
     this.hud.refreshTitleBest(this.pickups.totalStars);
     this.hud.setTouchToggleState(this.input.touchUiEnabled);
+    this.tutorial.setTouchUi(this.input.touchUiEnabled);
     this.hud.setMutedState(this.sfx.muted);
     this.hud.showScreen('title');
 
@@ -124,7 +170,28 @@ export class MoonDashGame {
   private bindUiButtons(): void {
     document.getElementById('btn-play')!.addEventListener('click', () => {
       this.sfx.unlock();
-      this.startNewRun();
+      this.startNewRun(false);
+    });
+
+    document.getElementById('btn-title-guide')!.addEventListener('click', () => {
+      this.sfx.unlock();
+      this.howToPlay.open('title', this.input.touchUiEnabled);
+    });
+
+    document.getElementById('btn-pause-guide')!.addEventListener('click', () => {
+      this.sfx.unlock();
+      this.howToPlay.open('pause', this.input.touchUiEnabled);
+    });
+
+    document.getElementById('btn-hud-help')!.addEventListener('click', () => {
+      this.sfx.unlock();
+      if (this.state === 'playing') {
+        this.state = 'paused';
+        this.sfx.setJetpackThruster(false);
+        this.input.setPlaying(false);
+        this.tutorial.setPlayingVisible(false);
+        this.howToPlay.open('gameplay', this.input.touchUiEnabled);
+      }
     });
 
     document.getElementById('btn-resume')!.addEventListener('click', () => {
@@ -134,12 +201,12 @@ export class MoonDashGame {
 
     document.getElementById('btn-restart-pause')!.addEventListener('click', () => {
       this.sfx.unlock();
-      this.startNewRun();
+      this.startNewRun(false);
     });
 
     document.getElementById('btn-play-again')!.addEventListener('click', () => {
       this.sfx.unlock();
-      this.startNewRun();
+      this.startNewRun(false);
     });
 
     document.getElementById('btn-back-title')!.addEventListener('click', () => {
@@ -161,10 +228,11 @@ export class MoonDashGame {
       this.input.setTouchUiEnabled(next);
       this.hud.setTouchToggleState(next);
       this.hud.setPointerLockHint(this.input.isPointerLocked, next);
+      this.tutorial.setTouchUi(next);
     });
   }
 
-  public startNewRun(): void {
+  public startNewRun(forceTutorial = false): void {
     this.runElapsed = 0;
     this.aliensFrozenCount = 0;
     this.activeCheckpointIndex = 0;
@@ -183,6 +251,12 @@ export class MoonDashGame {
     this.pickups.resetAll();
     this.vfx.clear();
 
+    if (forceTutorial || !this.tutorial.isCompleted()) {
+      this.tutorial.start(forceTutorial);
+    } else {
+      this.tutorial.stop(false);
+    }
+
     this.setPlayingState();
     this.sfx.playAlienWakeup();
     this.hud.showBanner(
@@ -197,14 +271,17 @@ export class MoonDashGame {
     this.state = 'playing';
     this.hud.showScreen('playing');
     this.input.setPlaying(true);
+    this.tutorial.setPlayingVisible(true);
     this.hud.setPointerLockHint(this.input.isPointerLocked, this.input.touchUiEnabled);
   }
 
   private togglePause(): void {
+    if (this.howToPlay.isOpen) return;
     if (this.state === 'playing') {
       this.state = 'paused';
       this.sfx.setJetpackThruster(false);
       this.input.setPlaying(false);
+      this.tutorial.setPlayingVisible(false);
       this.hud.showScreen('paused');
     } else if (this.state === 'paused') {
       this.setPlayingState();
@@ -215,6 +292,7 @@ export class MoonDashGame {
     this.state = 'title';
     this.sfx.setJetpackThruster(false);
     this.input.setPlaying(false);
+    this.tutorial.setPlayingVisible(false);
     this.hud.refreshTitleBest(this.pickups.totalStars);
     this.hud.showScreen('title');
   }
@@ -224,6 +302,7 @@ export class MoonDashGame {
     this.state = 'victory';
     this.sfx.setJetpackThruster(false);
     this.input.setPlaying(false);
+    this.tutorial.setPlayingVisible(false);
     this.sfx.playVictoryFanfare();
     this.vfx.spawnBurst(
       this.level.goalPosition.clone().add(new THREE.Vector3(0, 6, 0)),
@@ -247,6 +326,7 @@ export class MoonDashGame {
     this.player.consumeFreezeShot();
     this.sfx.playFreezeZap();
     this.hud.triggerCrosshairKick();
+    this.tutorial.notifyFreezeFired();
 
     const origin = new THREE.Vector3();
     const dir = new THREE.Vector3();
@@ -282,6 +362,7 @@ export class MoonDashGame {
     if (this.player.activateSpeedBoost(2.4, false)) {
       this.sfx.playSpeedBoost();
       this.vfx.spawnRingWave(this.player.position.clone().add(new THREE.Vector3(0, 0.8, 0)), '#66ff44', 4.5);
+      this.tutorial.notifyBoostActivated();
     }
   }
 
@@ -335,6 +416,11 @@ export class MoonDashGame {
       return;
     }
 
+    const prevX = this.player.position.x;
+    const prevZ = this.player.position.z;
+    const prevYaw = this.player.yaw;
+    const prevPitch = this.player.pitch;
+
     const look = this.input.sample(dt);
     const pEvents = this.player.update(
       dt,
@@ -348,6 +434,17 @@ export class MoonDashGame {
       this.level.trackHalfWidthAtZ,
       this.simTime,
     );
+
+    const movedDist = Math.hypot(this.player.position.x - prevX, this.player.position.z - prevZ);
+    const lookChangedRad =
+      Math.abs(this.player.yaw - prevYaw) + Math.abs(this.player.pitch - prevPitch);
+    this.tutorial.update({
+      dt,
+      movedDist,
+      lookChangedRad,
+      jumped: pEvents.jumped || pEvents.launchedOnPad,
+      jetpackActive: pEvents.jetpackActive,
+    });
 
     if (pEvents.jumped) this.sfx.playJump();
     if (pEvents.launchedOnPad) {
@@ -417,6 +514,7 @@ export class MoonDashGame {
         this.player.activateSpeedBoost(4.5, true);
         this.sfx.playSpeedBoost();
         this.vfx.spawnRingWave(pu.position, '#66ff44', 5.0);
+        this.tutorial.notifyBoostActivated();
         this.hud.showBanner('SPEED BOOTS TURBO! ⚡', 'Super sprint engaged!', 'good', 1800);
       }
     }
@@ -498,6 +596,7 @@ export class MoonDashGame {
       dangerAmount: this.dangerAmount,
       chaserAlertText,
       targetLocked,
+      touchUiEnabled: this.input.touchUiEnabled,
     });
   }
 
@@ -600,6 +699,10 @@ export class MoonDashGame {
             top: Math.round(r.top),
             left: Math.round(r.left),
           },
+          tutorial: this.tutorial.getStatus(),
+          howToPlayOpen: this.howToPlay.isOpen,
+          howToPlayPage: this.howToPlay.currentPage,
+          howToPlayMode: this.howToPlay.currentMode,
         };
       },
       // QA helpers for deterministic verification of checkpoints, shield, respawn, freeze, and victory

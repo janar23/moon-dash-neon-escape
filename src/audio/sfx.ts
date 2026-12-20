@@ -186,4 +186,16 @@ export class SfxEngine {
       this.playTone(freq, freq * 1.01, idx === notes.length - 1 ? 0.55 : 0.18, 'triangle', 0.26, idx * 0.11);
     });
   }
+
+  public playTutorialStepDone(): void {
+    this.playTone(587.33, 620, 0.11, 'sine', 0.2, 0);
+    this.playTone(880, 920, 0.16, 'triangle', 0.22, 0.08);
+  }
+
+  public playTutorialComplete(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, idx) => {
+      this.playTone(freq, freq * 1.02, idx === notes.length - 1 ? 0.32 : 0.13, 'triangle', 0.22, idx * 0.08);
+    });
+  }
 }

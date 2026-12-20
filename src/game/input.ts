@@ -4,10 +4,10 @@
  * Desktop:
  *  - WASD / Arrow keys: move
  *  - Click canvas: Pointer Lock mouse look (with smooth click-and-drag fallback)
- *  - Q / held-E: gentle turning when pointer lock isn't active
+ *  - Q / E: gentle left / right turning
  *  - Space: Jump; hold Space in air or Shift: Low-Gravity Jetpack
  *  - Left Click or F: Freeze Ray
- *  - E: Speed Boost
+ *  - B: Speed Boost
  *  - P / Escape: Pause
  *
  * Tablet / Touch:
@@ -22,6 +22,7 @@ export interface InputCallbacks {
   onBoostPressed: () => void;
   onPauseToggle: () => void;
   onPointerLockChange: (locked: boolean) => void;
+  onTouchUiChange?: (enabled: boolean) => void;
 }
 
 export class InputController {
@@ -46,7 +47,6 @@ export class InputController {
   private mouseMovedDist = 0;
   private lastMouseX = 0;
   private lastMouseY = 0;
-  private keyEDownAt = 0;
 
   // Touch joystick state
   private joyPointerId: number | null = null;
@@ -110,8 +110,12 @@ export class InputController {
   }
 
   public setTouchUiEnabled(enabled: boolean): void {
+    const changed = this.touchUiEnabled !== enabled;
     this.touchUiEnabled = enabled;
     this.syncTouchVisibility();
+    if (changed) {
+      this.callbacks.onTouchUiChange?.(enabled);
+    }
   }
 
   public syncTouchVisibility(): void {
@@ -160,16 +164,12 @@ export class InputController {
     this.jumpHeld = spaceHeld || this.touchJumpHeld;
     this.jetpackHeld = spaceHeld || shiftHeld || this.touchJumpHeld;
 
-    // Gentle optional Q / held-E turning when pointer lock is unavailable/released
+    // Gentle Q / E turning (always conflict-free; Speed Boost uses B)
     const turnSpeed = 1.65 * dt;
     if (this.keys.has('KeyQ')) {
       this.lookDeltaX -= turnSpeed / 0.0024;
     }
-    if (
-      this.keys.has('KeyE') &&
-      !this.isPointerLocked &&
-      performance.now() - this.keyEDownAt > 170
-    ) {
+    if (this.keys.has('KeyE')) {
       this.lookDeltaX += turnSpeed / 0.0024;
     }
 
@@ -209,8 +209,7 @@ export class InputController {
           this.callbacks.onJumpPressed();
         } else if (e.code === 'KeyF') {
           this.callbacks.onFreezePressed();
-        } else if (e.code === 'KeyE') {
-          this.keyEDownAt = performance.now();
+        } else if (e.code === 'KeyB') {
           this.callbacks.onBoostPressed();
         }
       }

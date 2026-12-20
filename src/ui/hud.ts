@@ -58,6 +58,7 @@ export interface HudSnapshot {
   dangerAmount: number; // 0..1
   chaserAlertText: string;
   targetLocked: boolean;
+  touchUiEnabled: boolean;
 }
 
 export class HudManager {
@@ -270,7 +271,7 @@ export class HudManager {
     if (speedActive) {
       this.badgeSpeedText.textContent = `TURBO ${s.speedBoostTimer.toFixed(1)}s`;
     } else if (speedReady) {
-      this.badgeSpeedText.textContent = 'BOOST READY [E]';
+      this.badgeSpeedText.textContent = s.touchUiEnabled ? 'BOOST READY' : 'BOOST READY [B]';
     } else {
       this.badgeSpeedText.textContent = `BOOST ${Math.ceil(s.manualBoostCooldown)}s`;
     }
