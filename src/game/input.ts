@@ -30,6 +30,7 @@ export class InputController {
   public moveZ = 0; // -1 backward, +1 forward
   public jumpHeld = false;
   public jetpackHeld = false;
+  public driftHeld = false;
   public lookDeltaX = 0;
   public lookDeltaY = 0;
   public isPointerLocked = false;
@@ -61,8 +62,9 @@ export class InputController {
   private lastTouchLookX = 0;
   private lastTouchLookY = 0;
 
-  // Touch jump/jetpack state
+  // Touch jump/jetpack & drift state
   private touchJumpHeld = false;
+  private touchDriftHeld = false;
 
   // DOM references for touch controls
   private readonly touchLayer: HTMLElement;
@@ -72,6 +74,7 @@ export class InputController {
   private readonly touchJumpBtn: HTMLElement;
   private readonly touchFreezeBtn: HTMLElement;
   private readonly touchBoostBtn: HTMLElement;
+  private readonly touchDriftBtn: HTMLElement;
 
   constructor(canvas: HTMLCanvasElement, callbacks: InputCallbacks) {
     this.canvas = canvas;
@@ -84,6 +87,7 @@ export class InputController {
     this.touchJumpBtn = document.getElementById('touch-jump')!;
     this.touchFreezeBtn = document.getElementById('touch-freeze')!;
     this.touchBoostBtn = document.getElementById('touch-boost')!;
+    this.touchDriftBtn = document.getElementById('touch-drift')!;
 
     this.touchUiEnabled = this.detectTouchDevice();
     this.bindDesktopEvents();
@@ -132,12 +136,14 @@ export class InputController {
     this.joyX = 0;
     this.joyY = 0;
     this.touchJumpHeld = false;
+    this.touchDriftHeld = false;
     this.lookDeltaX = 0;
     this.lookDeltaY = 0;
     this.joystickKnob.style.transform = 'translate(0px, 0px)';
     this.touchJumpBtn.classList.remove('pressed');
     this.touchFreezeBtn.classList.remove('pressed');
     this.touchBoostBtn.classList.remove('pressed');
+    this.touchDriftBtn.classList.remove('pressed');
   }
 
   public sample(dt: number): { lookX: number; lookY: number } {
@@ -163,6 +169,7 @@ export class InputController {
     const shiftHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     this.jumpHeld = spaceHeld || this.touchJumpHeld;
     this.jetpackHeld = spaceHeld || shiftHeld || this.touchJumpHeld;
+    this.driftHeld = shiftHeld || this.touchDriftHeld;
 
     // Gentle Q / E turning (always conflict-free; Speed Boost uses B)
     const turnSpeed = 1.65 * dt;
@@ -398,6 +405,21 @@ export class InputController {
     const releaseBoost = () => this.touchBoostBtn.classList.remove('pressed');
     this.touchBoostBtn.addEventListener('pointerup', releaseBoost);
     this.touchBoostBtn.addEventListener('pointercancel', releaseBoost);
+
+    // DRIFT thumb button (Rover mode)
+    this.touchDriftBtn.addEventListener('pointerdown', (e) => {
+      if (!this.isPlaying) return;
+      e.preventDefault();
+      this.touchDriftBtn.setPointerCapture(e.pointerId);
+      this.touchDriftBtn.classList.add('pressed');
+      this.touchDriftHeld = true;
+    });
+    const releaseDrift = () => {
+      this.touchDriftHeld = false;
+      this.touchDriftBtn.classList.remove('pressed');
+    };
+    this.touchDriftBtn.addEventListener('pointerup', releaseDrift);
+    this.touchDriftBtn.addEventListener('pointercancel', releaseDrift);
   }
 
   private updateJoystick(clientX: number, clientY: number): void {

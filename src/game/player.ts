@@ -128,6 +128,8 @@ export class PlayerController {
     obstacles: RockObstacle[],
     trackHalfWidthAtZ: (z: number) => number,
     time: number,
+    trackCenterXAtZ: (z: number) => number = () => 0,
+    getCraterKillY?: (z: number) => number,
   ): PlayerUpdateEvents {
     const events: PlayerUpdateEvents = {
       jumped: false,
@@ -225,12 +227,13 @@ export class PlayerController {
     this.position.z += this.velocity.z * dt;
 
     // Soft side guide rails keep players safely inside the track corridor
+    const centerX = trackCenterXAtZ(this.position.z);
     const halfW = trackHalfWidthAtZ(this.position.z) - this.radius;
-    if (this.position.x < -halfW) {
-      this.position.x = -halfW;
+    if (this.position.x < centerX - halfW) {
+      this.position.x = centerX - halfW;
       if (this.velocity.x < 0) this.velocity.x = 0;
-    } else if (this.position.x > halfW) {
-      this.position.x = halfW;
+    } else if (this.position.x > centerX + halfW) {
+      this.position.x = centerX + halfW;
       if (this.velocity.x > 0) this.velocity.x = 0;
     }
 
@@ -292,7 +295,11 @@ export class PlayerController {
     }
 
     // Fell into a glowing crater chasm?
-    const craterKillY = this.position.z < -430 ? -15.5 : -7.5;
+    const craterKillY = getCraterKillY
+      ? getCraterKillY(this.position.z)
+      : this.position.z < -430
+        ? -15.5
+        : -7.5;
     if (this.position.y < craterKillY) {
       events.fellInCrater = true;
     }

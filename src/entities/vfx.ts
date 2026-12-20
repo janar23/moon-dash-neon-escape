@@ -38,6 +38,7 @@ export class VfxManager {
   private readonly particleGeo = new THREE.OctahedronGeometry(0.16, 0);
   private readonly confettiGeo = new THREE.BoxGeometry(0.22, 0.22, 0.05);
   private jetpackEmitAcc = 0;
+  private driftEmitAcc = 0;
   private fireworkAcc = 0;
 
   public spawnFreezeBeam(start: THREE.Vector3, end: THREE.Vector3): void {
@@ -127,6 +128,46 @@ export class VfxManager {
         maxLife: 0.34,
         gravity: 2,
       });
+    }
+  }
+
+  public emitDriftSparks(
+    dt: number,
+    roverPos: THREE.Vector3,
+    headingYaw: number,
+    charge: number,
+  ): void {
+    this.driftEmitAcc += dt;
+    while (this.driftEmitAcc > 0.025) {
+      this.driftEmitAcc -= 0.025;
+      const color =
+        charge > 0.72 ? '#ff2fe6' : charge > 0.35 ? '#ffcf33' : '#2cf4ff';
+      const backX = Math.sin(headingYaw);
+      const backZ = Math.cos(headingYaw);
+      const rightX = Math.cos(headingYaw);
+      const rightZ = -Math.sin(headingYaw);
+
+      for (const side of [-1, 1]) {
+        const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 });
+        const mesh = new THREE.Mesh(this.particleGeo, mat);
+        mesh.position.set(
+          roverPos.x + backX * 1.45 + rightX * side * 1.05,
+          roverPos.y + 0.25,
+          roverPos.z + backZ * 1.45 + rightZ * side * 1.05,
+        );
+        this.group.add(mesh);
+        this.particles.push({
+          mesh,
+          vel: new THREE.Vector3(
+            backX * (6 + Math.random() * 4) + (Math.random() - 0.5) * 3.5,
+            2.4 + Math.random() * 2.5,
+            backZ * (6 + Math.random() * 4) + (Math.random() - 0.5) * 3.5,
+          ),
+          life: 0.32,
+          maxLife: 0.32,
+          gravity: 9.5,
+        });
+      }
     }
   }
 
