@@ -499,7 +499,7 @@ body.visor-aurora .visor-shimmer {
 /* Center Banner Toast */
 .banner-toast {
   position: fixed;
-  top: 34%;
+  top: 40%;
   left: 50%;
   transform: translate(-50%, -50%);
   text-align: center;
@@ -1887,6 +1887,24 @@ body.touch-ui-active .tutorial-coach {
   box-shadow: 0 0 12px var(--neon-amber);
 }
 
+body.rover-mode:not(.touch-ui-active) .powerup-badges {
+  margin-bottom: 68px;
+}
+
+body.rover-mode:not(.touch-ui-active) .look-hint {
+  bottom: 124px;
+}
+
+body.rover-mode.touch-ui-active .hud-bottom {
+  margin: 0 auto 66px;
+}
+
+@media (max-width: 960px) {
+  body.rover-mode.touch-ui-active .hud-bottom {
+    margin: 0 auto 178px;
+  }
+}
+
 body.touch-ui-active .rover-hood {
   height: 56px;
   width: min(360px, 56vw);
@@ -1953,20 +1971,29 @@ body.rover-mode .touch-btn-jump {
 }
 
 .boss-hud-pill {
-  align-self: center;
-  margin-top: 6px;
+  position: fixed;
+  top: 178px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
   display: inline-flex;
   align-items: center;
   gap: 10px;
   padding: 6px 16px;
   border-radius: 999px;
-  background: rgba(24, 8, 42, 0.86);
+  background: rgba(24, 8, 42, 0.88);
   border: 2px solid var(--neon-magenta);
   box-shadow: 0 0 22px rgba(255, 47, 230, 0.55);
   font-size: 0.78rem;
   font-weight: 900;
   letter-spacing: 0.06em;
   color: #ffe0fb;
+  white-space: nowrap;
+  max-width: 92vw;
+}
+
+#v-boss-stuns-card {
+  grid-column: 1 / -1;
 }
 
 .boss-hud-pill.weakspot {

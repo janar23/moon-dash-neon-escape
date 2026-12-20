@@ -1,47 +1,47 @@
 # Handoff
 
 ## Current Status
-**Test Level 1 — Neon Crater Run** (including the interactive **6-step In-Game Tutorial Coach**, **5-page How to Play Field Guide**, and conflict-free desktop/tablet controls) is built, production-bundled, and verified in headless Chrome across desktop and tablet viewports.
+All **4 Levels** of **Moon Dash: Neon Alien Escape** — **Level 1: Neon Crater Run**, **Level 2: Rover Ridge (Drift Moon Rover)**, **Level 3: Crystal Laser Caves (Spotlight Stealth + Vertical Jetpack Climb)**, and **Level 4: Mothership Escape (Giant Alien Boss Finale + Rocket Launch & Dancing Aliens Celebration)** — along with **Unlock-in-Order Progression**, **Speed Medals**, **Unlockable Neon Visor Colors**, **Boss Trophy**, **6-Page How to Play Guide**, and **Desktop + Tablet Touch UI** are complete, production-built (`tsc && vite build`), and browser-verified with zero console/page errors.
 
-## What Was Built
-- **Project & Neon Environment** (`package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `src/style.css`, `src/game/textures.ts`, `src/game/environment.ts`):
-  - Vite + Three.js + TypeScript setup with procedural canvas textures (neon crater moon grid, turbo chevrons, crater plasma, glowing Earth, floor arrows) and zero external runtime assets.
-  - Dark starry space skybox with glowing Earth, neon ringed gas giant, nebula horizon glow, distant moon ridges, and high-readability lighting.
-- **First-Person Moon Controls, Visor HUD & Rear-View Mirror** (`src/game/player.ts`, `src/game/input.ts`, `src/game/rearMirror.ts`, `src/ui/hud.ts`):
-  - Low-gravity lunar movement, coyote time, jump buffering, Low-Gravity Jetpack with fuel & recharge, Speed Boots turbo boost, and Shield protection.
-  - Full desktop controls (`WASD`/Arrows, Pointer Lock + click-drag + `Q`/`E` gentle turning, `Space`/`Shift`, `Left Click`/`F`, `B` Speed Boost, `P`/`Esc` — zero keybind conflicts) and responsive tablet touch controls (virtual joystick, right-side drag-to-look, **JUMP / JET**, **FREEZE**, **BOOST** buttons, `touch-action: none`, plus manual **Touch UI** toggle).
-  - **Interactive In-Game Tutorial Coach & How to Play Modal** (`src/ui/tutorial.ts`, `index.html`, `src/style.css`):
-    - Non-intrusive 6-step live Tutorial Coach (Move Forward, Look Around, Check Rear-View Mirror with glowing `REAR CAM` beacon, Jump & Jetpack with live sub-goals, Fire Freeze Ray, Speed Boost & Goal) with checkmark celebration, gentle procedural Web Audio chimes, dynamic Desktop/Touch copy, `Skip` button, and `localStorage` persistence (`moon_dash_tutorial_done_v1`).
-    - 5-page neon **HOW TO PLAY** modal accessible from Title Screen, Pause menu, and the top-right **`?`** HUD button, featuring a **Computer / Tablet** toggle, Next/Back + clickable step dots, keyboard navigation, and **Play With Tutorial / Replay Tutorial**.
-  - **Real-Time Rear-View Visor Mirror**: backward-facing Three.js camera rendered to a `WebGLRenderTarget` and blitted horizontally flipped into the exact screen-space `#rear-mirror-window` scissor/viewport with danger border pulse when a chaser alien is close behind.
-- **Level 1 — Neon Crater Run** (`src/levels/types.ts`, `src/levels/level1.ts`):
-  - Future-ready `BuiltLevel` interface cleanly structured for Levels 2–4.
-  - Five distinct zones (~514m run): Launch Pad Straightaway, Glowing Crater Canyon (launch pads, craters, floating rings, Checkpoint 1), Laser Gate Alley (vertical moving, horizontal sliding, and timed pulsing laser gates, Speed Boots & Shield pickups, Checkpoint 2), Alien Ambush Zone (chasers + spotlight-cone patrol aliens), and Final Sprint (downhill turbo strip, mega-crater launch ramp, Escape Airlock & rocket).
-  - 20 collectible Moon Stars scattered across jump arcs and floating rings.
-- **Entities, VFX & Procedural Web Audio SFX** (`src/entities/aliens.ts`, `src/entities/pickups.ts`, `src/entities/vfx.ts`, `src/audio/sfx.ts`, `src/game/game.ts`):
-  - Procedural neon wake-up, chaser, and spotlight patrol aliens that freeze into shimmering glowing ice blocks for 4.2s when blasted by the Freeze Ray (with generous aim assist).
-  - Instant checkpoint respawn (`< 0.4s` bounce flash) that pushes chasers safely back to prevent spawn-trapping; Shield absorbs a bump/laser with neon ring shatter & invincibility.
-  - Pure Web Audio synthesizer for jump, jetpack thruster hum, launch pad, freeze zap, freeze/unfreeze chimes, shield pickup/shatter, speed boost, alien proximity boops, wake-up sound, star sparkle, checkpoint chime, bounce respawn, and victory fanfare with mute toggle.
-  - Title screen with live animated 3D moon orbit camera, quick-start wake-up beat, pause overlay, victory stats screen with neon fireworks and localStorage best time/stars, and instant Play Again.
+## Architecture & What Was Built
+- **Campaign Progression, Medals & Visor Rewards** (`src/game/progress.ts`, `src/ui/hud.ts`, `index.html`, `src/style.css`):
+  - Persistent `localStorage` state (`moon_dash_progress_v2`, with automatic migration from legacy `moon_dash_lvl1_best_v1`) tracking highest unlocked level (`1..4`), selected level, per-level best time, best stars, best medal (`none | bronze | silver | gold`), selected visor color, and Level 4 Boss Trophy.
+  - **Level Select Modal** (`#levels-overlay`) accessible from Title, Pause, and Victory screens showing unlock state, mode badges, best time/stars, Gold/Silver/Bronze target times, Boss Trophy badge, and direct Play buttons.
+  - **Unlockable Neon Visor Colors Picker** (`#visors-overlay`) unlocking automatically by cumulative stars (`Cyan Default 0★`, `Electric Lime 10★`, `Solar Gold 25★`, `Hyper Magenta 45★`, animated `Cosmic Aurora 65★`) and tinting `#visor-layer` frames, glow, and glass shimmer in real time via CSS custom properties + `.visor-aurora`.
+  - **Speed Medals** displayed on Level Select cards, live HUD target chip, Pause screen, and Victory overlay (with `⬆ MEDAL UPGRADED!` and `NEXT: LEVEL X →` progression).
+- **Multi-Level Engine & Clean Resource Management** (`src/levels/index.ts`, `src/levels/types.ts`, `src/game/game.ts`, `src/game/environment.ts`):
+  - Clean `loadLevel(levelNumber)` / `unloadCurrentLevel()` lifecycle with `disposeLevelObjectTree` so switching levels disposes geometries, materials, textures, aliens, pickups, boss, shockwaves, and VFX with zero leaks.
+  - Dynamic environment theme switching (`space`, `caves`, `mothership`) in `environment.ts`.
+  - Real-time **Rear-View Visor Mirror** (`src/game/rearMirror.ts`) active across all 4 levels (showing chaser aliens, flying drones behind the Moon Rover, and the Giant Neon Alien Boss).
+- **Drift Moon Rover & Level 2 — Rover Ridge** (`src/game/rover.ts`, `src/levels/level2.ts`, `src/entities/aliens.ts`, `src/game/input.ts`):
+  - Arcade lunar rover physics: `W`/`↑` forward throttle, `S`/`↓` brake & **manual reverse**, `A`/`D` sharp steering, `Shift` + turn **Power-Slide Drift** building the **Drift Boost** meter + 3D neon tire sparks (`vfx.emitDriftSparks`) + tire-skid synth, popping a mini-turbo surge when released at `>= 35%`, `Space` jump, `B` turbo boost, and `Left Click`/`F` Freeze Ray.
+  - Curved track centerline (`trackCenterXAtZ`) with banked neon guardrails, jump ramps over glowing plasma fissures, turbo pads, floating boost rings, 2 checkpoints, 20 stars, Shield/Turbo pickups, Rover Finish Bay, and **Flying Alien Drones** (`kind: 'drone'`) chasing behind the bumper & swooping alongside.
+  - Sleek **Rover Cockpit / Windshield Overlay** (`#rover-cockpit-frame`) with glowing headlights, live `KM/H` speedometer, `DRIVE / REV / DRIFT!` gear indicator, Drift Boost bar, and automatic **Rover Touch Mode** (`DRIVE / REV` joystick + `DRIFT`, `BOOST`, `FREEZE`, `JUMP` buttons).
+- **Level 3 — Crystal Laser Caves** (`src/levels/level3.ts`, `src/entities/aliens.ts`):
+  - Bright, readable glow-in-the-dark emerald/violet/cyan crystal caverns with overhead arches, hanging stalactites, and cavern fill lighting.
+  - **Moving Crystal Walls** (`movingWalls`), **Sneaky Spotlight Patrol Aliens** (`kind: 'cave-patrol'`) whose sweeping cyan cones turn bright magenta & chase when spotting you unless blocked by tall glowing crystal cover pillars, **Crisscrossing Laser Grids** (`hv` + timed `xgrid`), and a 20m **Vertical Jetpack Crystal Shaft** with wide floating crystal ledges, golden **Jetpack Recharge Pads** (`rechargePads`), floor rescue bounce pads, 2 checkpoints, 20 stars, and the **Surface Elevator Airlock**.
+- **Level 4 — Mothership Escape: Giant Alien Boss Finale** (`src/entities/boss.ts`, `src/levels/level4.ts`):
+  - Towering articulated 3D **Giant Neon Alien Boss** with glowing eyes, angled eyebrows, pumping neon fists, hovering plasma thrusters, telegraphed ground **Shockwave Slams** (expanding jumpable neon floor rings), and glowing **cyan/gold Weak-Spot Core** Freeze-Stun windows (with generous hitbox + kid/tablet homing lock when open, encasing the Boss in a massive shimmering ice cage for 4.2s).
+  - **Phase 1 (On-Foot)** through Mothership Escape Deck & Reactor Chasm (slamming hazard tiles, lasers, mini patrol aliens, Checkpoint 1) to the **Mothership Rover Hangar** (Checkpoint 2 with rotating 3D parked Rover).
+  - **Phase 2 (Final Rover Sprint!)** seamlessly transitions into Drift Moon Rover mode across the wide curved Launch Bridge while the Boss chases in Rear Cam and swoops alongside for a final Freeze-Stun before the mega-jump into the **Launch Rocket Bay**.
+  - **Boss Victory Celebration**: Launch Rocket ignites exhaust flames and blasts off into space, 5 funny neon aliens dance inside spinning rainbow rings with nonstop neon fireworks, and **🏆 Boss Trophy** is awarded & persisted.
+- **Procedural Web Audio SFX & 6-Page Field Guide** (`src/audio/sfx.ts`, `src/ui/tutorial.ts`):
+  - Pure Web Audio synthesizer expanded with speed-scaled rover engine hum, drift tire skid, drift turbo pop, turbo pad whoosh, drone buzz, cave crystal chime, spotlight alert, boss stomp/roar, shockwave boom, boss weak-spot alert, boss freeze shatter, rover engage, medal fanfare, visor unlock sparkle, and rocket blastoff + dancing victory jingle.
+  - Level 1's 6-step `TutorialCoach` preserved intact; `HowToPlayModal` expanded to 6 pages covering all 4 levels, Rover drift controls, Boss Freeze-Stun, Caves, Medals, and Visor Colors with Computer/Tablet toggle.
 
 ## Browser Verification Summary
 - `npm run build` (`tsc && vite build`) passed cleanly with zero TypeScript or bundler errors.
-- Verified built app via `vite preview` in headless Chrome across:
-  - Desktop (`1280x720`): Title screen, live start beat, movement + jump + jetpack + boost, Freeze Ray freezing alien into glowing ice block, Checkpoint 1 & Checkpoint 2 respawn, Shield blocking alien hit, Victory Escape Pad + Play Again reset.
-  - Tablet Portrait (`820x1180`) and Tablet Landscape (`1024x768`): Title screen and active Touch UI layout confirmed crisp with zero overlapping or clipped controls.
-  - Rear-View Mirror verified rendering real-time 3D WebGL pixels (`332x76`, 154 unique color buckets, live chaser & laser corridor visible).
-  - Zero console errors and zero uncaught page errors.
-- Visual inspection fixes applied & re-verified:
-  - Adjusted checkpoint respawn anchor (`z - 1.6`) and slimmed checkpoint floor strip so respawning places the player cleanly past the arch with an unobstructed view.
-  - Refined Launch Pad ring thickness/opacity and banner toast vertical spacing.
-  - Verified full 6-step Tutorial Coach progression (`W` move, `E` turn with zero Speed Boost trigger, Rear-View Mirror `LOOK HERE!` beacon without obscuring mirror pixels, `Space` jump + jetpack, `F` freeze ray, `B` speed boost + `"YOU'RE READY! GO ESCAPE!"` toast), `?` replay, `Skip`, dynamic Touch UI text switching, and non-overlapping Tutorial Coach / How to Play modal layouts on Desktop (`1280x720`), Tablet Portrait (`820x1180`), and Tablet Landscape (`1024x768`).
+- Headless Chrome (Playwright) verified `dist/` served on port `4181` across **Desktop (`1280x720`)**, **Tablet Portrait (`820x1180`)**, and **Tablet Landscape (`1024x768`)** with **0 console errors** and **0 uncaught page errors**:
+  - **Progression & Rewards**: Verified fresh `localStorage` locks Levels 2–4, beating Level 1 unlocks Level 2 and persists across reload, completing Levels 2–4 unlocks sequentially, awards Gold/Silver/Bronze Medals & Boss Trophy, and Cosmic Aurora Visor unlocks and applies `.visor-aurora` live.
+  - **Level 1 Regression**: Verified Title, 6-step Tutorial Coach, real-time Rear-View Mirror (`REAR CAM`), and Victory flow intact.
+  - **Level 2 (Rover Ridge)**: Verified Rover windshield HUD, `W` forward speed (`84+ km/h`), `S` manual reverse (`-50 km/h`), `Shift+D` power-slide drift charging (`51%+`) & release mini-turbo surge (`1.78s`), jump ramp, flying alien drones in Rear-View Mirror, and Touch Rover UI on both tablet orientations.
+  - **Level 3 (Crystal Laser Caves)**: Visually verified bright emerald/violet cavern lighting, moving crystal walls, spotlight stealth pillars, crisscross lasers, and vertical jetpack shaft with golden recharge pads.
+  - **Level 4 (Mothership Boss Finale)**: Verified Giant Neon Alien Boss rendering in 3D & Rear-View Mirror (`CORE OPEN!`), Freeze-Stun (`bossStuns = 1`, `bossFrozen = true`), seamless Phase 1 → Phase 2 Rover Hangar transition, and Victory Rocket Blastoff + Dancing Aliens + Boss Trophy award.
+- **Visual inspection fixes applied & re-verified**:
+  - Lifted desktop Rover `.powerup-badges` / `.look-hint` and tablet landscape Rover `.hud-bottom` cleanly above `.rover-hood` so the digital `KM/H` speedometer & gear pill never overlap power-up badges or meters.
+  - Positioned `#boss-hud-pill` cleanly below the progress bar (`top: 178px`) and adjusted `.banner-toast` (`top: 40%`) for zero overlap during simultaneous Boss alerts and zone banners.
+  - Spanned `#v-boss-stuns-card` full-width in the Level 4 Victory stats grid for balanced symmetry.
 
-## Known Limitations
-- Built bundle (`dist/assets/index-*.js`, ~573 kB / ~147 kB gzipped) includes Three.js in a single chunk; code-splitting is optional for later when Levels 2–4 are added.
-- Only Test Level 1 is implemented so far (by design).
-
-## Next Steps (Level 2 — Rover Ridge)
-1. Add a level selector on the Title Screen and a Level Registry (`src/levels/index.ts`) implementing `BuiltLevel`.
-2. Build `src/game/rover.ts` (kid-friendly lunar rover physics with steering, jump ramps, turbo pads, and visor/windshield HUD mode).
-3. Implement `src/levels/level2.ts` (**Rover Ridge**: wide neon crater track, jump ramps, boost pads, and flying alien drones chasing your bumper).
-4. Continue to Level 3 (Crystal Laser Caves) and Level 4 (Mothership Escape Giant Alien Boss) per `PLAN.md`.
+## Known Notes & Future Polish Ideas
+- Production bundle (`dist/assets/index-*.js`, ~691 kB / ~178 kB gzipped) bundles Three.js + all 4 levels in a single chunk for fast zero-latency level switching; Vite `manualChunks` could split Three.js into a vendor chunk if desired later.
+- Optional future additions: ghost replay runs for beating personal Gold medal times, or a Level 5 Endless Neon Endless-Runner bonus mode.

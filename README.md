@@ -2,41 +2,59 @@
 
 A kid-friendly, glow-in-the-dark neon 3D first-person moon escape browser game built with **Vite + Three.js + TypeScript**, playable on both **desktop** and **tablet** browsers with zero external runtime assets.
 
-## Test Level 1 — Neon Crater Run
+## 4-Level Neon Campaign
 
-Dash across five glowing neon lunar zones to reach the green Escape Airlock before the aliens catch you:
+Levels unlock in order as you beat them (progress saved locally in `localStorage`):
 
-1. **Zone 1 · Launch Pad Straightaway** — Wake up a bouncy neon alien, leap glowing moon rocks, and watch the chaser appear in your **real-time Rear-View Visor Mirror**.
-2. **Zone 2 · Glowing Crater Canyon** — Launch off neon pads and fire your **Low-Gravity Jetpack** through floating neon rings to reach **Checkpoint Beacon 1**.
-3. **Zone 3 · Laser Gate Alley** — Weave through vertical, horizontal, and timed pulsing neon laser gates while grabbing **Speed Boots** and **Shield** pickups on your way to **Checkpoint Beacon 2**.
-4. **Zone 4 · Alien Ambush Zone** — Outrun chasing aliens behind you and blast spotlight-sweeping **Patrol Aliens** ahead with the **Freeze Ray** to turn them into glowing ice blocks for 4 seconds.
-5. **Zone 5 · Final Sprint to the Escape Pad** — Blast down the neon turbo ramp, soar across the final mega-crater, and land in the glowing green **Escape Airlock** for neon fireworks and your run stats.
+1. **Level 1 · Neon Crater Run** *(On-Foot)* — Jump glowing moon rocks, float over wide craters with your **Low-Gravity Jetpack**, weave through pulsing laser gates, freeze chaser & patrol aliens, and sprint down the turbo ramp to the green **Escape Airlock**.
+2. **Level 2 · Rover Ridge** *(Drift Moon Rover)* — Drive the **Moon Rover** across a wide neon lunar canyon with sweeping banked drift curves, jump ramps over glowing plasma fissures, turbo pads, and flying alien drones chasing right behind your bumper in the **Rear-View Mirror**.
+3. **Level 3 · Crystal Laser Caves** *(Stealth & Vertical Climb)* — Dash through bright underground neon crystal caverns featuring **Moving Crystal Walls**, **Sneaky Spotlight Patrol Aliens** (hide behind glowing crystal cover pillars or blast them with the Freeze Ray!), **Crisscrossing Laser Grids**, and a multi-tier **Vertical Jetpack Crystal Shaft** with golden **Jetpack Recharge Pads** leading to the **Surface Airlock**.
+4. **Level 4 · Mothership Escape** *(Giant Alien Boss Finale)* — Outrun the towering **Giant Neon Alien Boss** along the Mothership Escape Corridor, jump over expanding ground **Shockwave Slams**, freeze-stun its glowing **Weak-Spot Core** for 4 seconds, hop straight into the parked **Drift Moon Rover** at the Hangar Checkpoint for the **Final Launch Bridge Sprint**, and blast off in the **Launch Rocket** with neon fireworks and **Dancing Aliens**!
 
-## Interactive Tutorial & How to Play
+## Progression, Speed Medals, Visor Colors & Boss Trophy
 
-- **Live In-Game Tutorial Coach**: First-time players automatically get a kid-friendly 6-step on-screen coach during gameplay (**Move Forward**, **Look Around**, **Check Rear-View Mirror** with glowing `REAR CAM` beacon, **Jump & Jetpack**, **Fire Freeze Ray**, and **Speed Boost & Goal**). Each step auto-advances with a checkmark and gentle chime as you perform the move, adapts its labels dynamically between **Computer** and **Touch UI**, can be skipped anytime, and remembers completion in `localStorage`.
-- **Step-by-Step "HOW TO PLAY" Guide**: Open from the **Title Screen**, **Pause Menu**, or the **`?`** visor HUD button to flip through 5 colorful neon pages (Goal, Controls with a **Computer / Tablet** toggle, Rear-View Mirror & Alien Warning, Power-Ups, and Checkpoints & Instant Respawn) or hit **Play With Tutorial / Replay Tutorial** anytime.
+- **Level Select & Unlock-in-Order**: Beat each level to unlock the next, or jump back anytime from **🗺 LEVELS** on the Title Screen, Pause Menu, or Victory Screen.
+- **Speed Medals**: Every level awards **🥇 Gold**, **🥈 Silver**, and **🥉 Bronze** time medals shown on Level Select cards, the live HUD target pill, the Pause Menu, and Victory Screen (with upgrade celebration!).
+- **Unlockable Neon Visor Colors**: Earn **Moon Stars ★** across all 4 levels (80 stars total) to unlock glowing helmet visor themes for free in **🎨 VISORS** — **Cyan Default (`0★`)**, **Electric Lime (`10★`)**, **Solar Gold (`25★`)**, **Hyper Magenta (`45★`)**, and animated **Cosmic Aurora (`65★`)**.
+- **Boss Trophy**: Defeating Level 4 unlocks the glowing **🏆 Boss Trophy** badge on your Title Screen & Level Select!
+
+## Interactive Tutorial & 6-Page How to Play Guide
+
+- **Live In-Game Tutorial Coach (Level 1)**: Guides first-time players step-by-step through Move, Look, Rear-View Mirror (`REAR CAM`), Jump & Jetpack, Freeze Ray, and Speed Boost, adapting labels dynamically for Computer vs. Touch UI.
+- **Contextual Rover & Boss Prompts**: Entering Moon Rover mode (Level 2 & Level 4 Hangar) and the Giant Boss finale displays quick, friendly move tips automatically.
+- **6-Page "HOW TO PLAY" Field Guide**: Open anytime via **❓ HOW TO PLAY** or the top-right **`?`** HUD button, complete with a **Computer / Tablet** toggle covering all 4 levels, Rover drifting, Boss Freeze-Stuns, Medals, and Visor Colors.
 
 ## Controls
 
-### Computer (Keyboard + Mouse)
+### On-Foot — Computer (Keyboard + Mouse)
 - **Move**: `W A S D` or `Arrow Keys`
-- **Look**: Click the screen for mouse-look (Pointer Lock), click-and-drag to look, or hold `Q` / `E` for gentle left / right turning
-- **Jump**: `Space` (floaty moon gravity with coyote time and jump buffering)
+- **Look**: Click screen for mouse-look (Pointer Lock), click-and-drag to look, or hold `Q` / `E` to turn
+- **Jump**: `Space` (floaty lunar gravity with coyote time & jump buffering)
 - **Low-Gravity Jetpack**: Hold `Space` in mid-air or hold `Shift`
 - **Freeze Ray**: `Left Click` or `F`
-- **Speed Boost**: `B` (or auto-triggers when picking up Speed Boots)
+- **Speed Boost**: `B` (or auto-triggers on Speed Boots pickup)
 - **Pause**: `P` or `Esc`
-- **How to Play / Touch UI / Mute**: Click **`?`**, **Touch UI**, or **Sound** in the top-right HUD
 
-### Tablet / Touch
-Touch controls appear automatically on touch devices (and can be toggled anytime via **Touch UI**):
-- **Left Virtual Joystick**: Move in any direction
-- **Right Screen Area (Drag)**: Look around
-- **JUMP / JET**: Tap to jump, hold in air for Low-Gravity Jetpack
-- **FREEZE**: Fire the Freeze Ray (with generous kid/tablet aim assist)
-- **BOOST**: Trigger Speed Boost
-- **How to Play / Pause**: Tap **`?`** or **`⏸`** in the top-right HUD
+### Moon Rover Drift — Computer (Levels 2 & 4 Phase 2)
+- **Drive Forward / Manual Reverse**: `W` / `↑` (gas) and `S` / `↓` (brake & manual reverse)
+- **Steer**: `A` / `D` or `←` / `→`
+- **Power-Slide Drift**: Hold `Shift` while steering around corners — fills the **Drift Boost** meter + neon tire sparks; release at `35%+` for a mini turbo surge!
+- **Ramp Jump**: `Space`
+- **Freeze Ray**: `Left Click` or `F` (aimed ahead to zap drones or stun the Giant Boss!)
+- **Turbo Boost**: `B`
+
+### Tablet / Touch (Auto-Switches On-Foot ↔ Rover Mode!)
+Touch controls appear automatically on touch devices (and can be toggled anytime via **📱 Touch UI**):
+- **Left Virtual Joystick**: Move (On-Foot) or Drive / Reverse + Steer (`DRIVE / REV` in Rover mode)
+- **Right Screen Area (Drag)**: Look / aim around
+- **On-Foot Buttons**: **🚀 JUMP / JET**, **❄ FREEZE**, **⚡ BOOST**
+- **Rover Mode Buttons**: **🔥 DRIFT** (hold on turns & release for turbo!), **⚡ BOOST**, **❄ FREEZE**, **🚀 JUMP**
+
+## Boss Tips (Level 4)
+- Keep an eye on your live **REAR CAM** at top-center to see the Giant Boss stomping behind you.
+- When the Boss slams the deck, jump over the expanding neon magenta **Shockwave Ring**.
+- When the **BOSS CORE OPEN!** banner & gold/cyan core flash, fire your **Freeze Ray** (`Left Click` / `F` / **❄ FREEZE**) to freeze the Giant Boss solid for 4 seconds!
+- In Phase 2's Rover Sprint, hit turbo pads, drift the sweeping Launch Bridge curves, and blast into the Launch Rocket Bay!
 
 ## Run & Build Locally
 
@@ -48,6 +66,6 @@ npm run preview  # Preview the built app locally
 ```
 
 ## Privacy & Architecture
-- **Zero external runtime assets or CDNs**: all neon textures, 3D geometry, and Web Audio sci-fi SFX are generated procedurally in-browser.
-- **No accounts, logins, ads, or tracking**: only optional local best time, best star count, and tutorial completion state are stored in `localStorage`.
-- Modular layout (`src/game/`, `src/levels/`, `src/entities/`, `src/ui/`, `src/audio/`) ready for Levels 2–4 (see [PLAN.md](PLAN.md) and [HANDOFF.md](HANDOFF.md)).
+- **Zero external runtime assets or CDNs**: all neon textures, 3D geometry, and procedural Web Audio sci-fi SFX are generated in-browser.
+- **No accounts, logins, ads, or tracking**: only local campaign progress, best times/stars/medals, selected visor color, and tutorial completion state are stored in `localStorage`.
+- Modular layout (`src/game/`, `src/levels/`, `src/entities/`, `src/ui/`, `src/audio/`).
