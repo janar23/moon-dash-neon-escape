@@ -407,12 +407,12 @@ body,
 /* Center Banner Toast */
 .banner-toast {
   position: fixed;
-  top: 30%;
+  top: 34%;
   left: 50%;
   transform: translate(-50%, -50%);
   text-align: center;
-  padding: 14px 26px;
-  border-radius: 18px;
+  padding: 11px 22px;
+  border-radius: 16px;
   background: rgba(9, 14, 40, 0.85);
   border: 2px solid var(--neon-cyan);
   box-shadow:

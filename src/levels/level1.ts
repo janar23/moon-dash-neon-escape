@@ -335,8 +335,8 @@ export function buildLevel1(): BuiltLevel {
     beaconGroup.add(topBar);
 
     const floorStrip = new THREE.Mesh(
-      new THREE.PlaneGeometry((halfW - 1) * 2, 1.5),
-      new THREE.MeshBasicMaterial({ color: '#2cf4ff', transparent: true, opacity: 0.55 }),
+      new THREE.PlaneGeometry((halfW - 1) * 2, 0.48),
+      new THREE.MeshBasicMaterial({ color: '#2cf4ff', transparent: true, opacity: 0.72 }),
     );
     floorStrip.rotation.x = -Math.PI * 0.5;
     floorStrip.position.y = 0.05;
@@ -348,7 +348,7 @@ export function buildLevel1(): BuiltLevel {
       index,
       label,
       z,
-      spawnPos: new THREE.Vector3(0, 0.05, z + 2.5),
+      spawnPos: new THREE.Vector3(0, 0.05, z - 1.6),
       reached: false,
       beaconGroup,
       setActivated(active: boolean) {
@@ -518,8 +518,11 @@ export function buildLevel1(): BuiltLevel {
   addGuideRails(10, -90, 9.5, 0, 0, cyanGlowMat);
   addFloorArrows([-8, -22, -38, -54, -70, -84], () => 0);
 
-  // Glowing Launch Pad ring around player spawn
-  const padRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.25, 32), cyanGlowMat);
+  // Sleek glowing Launch Pad ring around player spawn
+  const padRing = new THREE.Mesh(
+    new THREE.RingGeometry(3.1, 3.38, 36),
+    new THREE.MeshBasicMaterial({ color: '#2cf4ff', transparent: true, opacity: 0.65 }),
+  );
   padRing.rotation.x = -Math.PI * 0.5;
   padRing.position.set(0, 0.04, 0);
   group.add(padRing);
