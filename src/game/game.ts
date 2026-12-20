@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SfxEngine } from '../audio/sfx';
 import { AlienManager } from '../entities/aliens';
+import { GiantAlienBoss } from '../entities/boss';
 import { PickupManager } from '../entities/pickups';
 import { VfxManager } from '../entities/vfx';
 import { buildNeonSpaceEnvironment, type NeonSpaceEnvironment } from './environment';
@@ -42,6 +43,9 @@ export interface GameDebugSnapshot {
   stars: number;
   totalStars: number;
   aliensFrozen: number;
+  bossActive: boolean;
+  bossWeakSpotOpen: boolean;
+  bossFrozen: boolean;
   bossStuns: number;
   checkpointIndex: number;
   elapsedSec: number;
@@ -75,6 +79,7 @@ export class MoonDashGame {
   private level!: BuiltLevel;
   private aliens!: AlienManager;
   private pickups!: PickupManager;
+  private boss: GiantAlienBoss | null = null;
 
   private state: GameState = 'title';
   private simTime = 0;
@@ -232,6 +237,13 @@ export class MoonDashGame {
       this.scene.remove(this.pickups.group);
       disposeLevelObjectTree(this.pickups.group);
     }
+    if (this.boss) {
+      this.boss.clearShockwaves();
+      this.scene.remove(this.boss.group);
+      this.scene.remove(this.boss.shockwaveGroup);
+      disposeLevelObjectTree(this.boss.group);
+      this.boss = null;
+    }
     this.vfx.clear();
   }
 
@@ -247,6 +259,12 @@ export class MoonDashGame {
 
     this.pickups = new PickupManager(this.level.starSpawns, this.level.powerUpSpawns);
     this.scene.add(this.pickups.group);
+
+    if (this.level.bossConfig) {
+      this.boss = new GiantAlienBoss(this.level.bossConfig.startZ);
+      this.scene.add(this.boss.group);
+      this.scene.add(this.boss.shockwaveGroup);
+    }
 
     this.currentSpawn.copy(this.level.startSpawn);
     this.hud.setProgressCheckpoints(this.level.checkpointMarkerFractions ?? []);
@@ -383,6 +401,12 @@ export class MoonDashGame {
     this.aliens.resetAll();
     this.pickups.resetAll();
     this.vfx.clear();
+    if (this.boss && this.level.bossConfig) {
+      this.boss.reset(this.level.bossConfig.startZ);
+    }
+    if (this.level.parkedRoverMesh) {
+      this.level.parkedRoverMesh.visible = true;
+    }
 
     if (this.activeLevelNumber === 1 && (forceTutorial || !this.tutorial.isCompleted())) {
       this.tutorial.start(forceTutorial);
@@ -405,6 +429,12 @@ export class MoonDashGame {
         'info',
         3100,
       );
+    } else if (this.activeLevelNumber === 4) {
+      this.sfx.playBossStomp();
+      const bossSub = this.input.touchUiEnabled
+        ? 'Jump over shockwave rings · Tap FREEZE when Boss Core opens!'
+        : 'Jump over shockwave rings · Click or press F when Boss Core opens!';
+      this.hud.showBanner('GIANT ALIEN BOSS ALERT! 👾', bossSub, 'warn', 3600);
     } else {
       this.sfx.playAlienWakeup();
       this.hud.showBanner(
@@ -547,10 +577,40 @@ export class MoonDashGame {
           1400,
         );
       }
-    } else {
-      const farPoint = origin.clone().addScaledVector(dir, 38);
-      this.vfx.spawnFreezeBeam(muzzle, farPoint);
+      return;
     }
+
+    // Check Giant Alien Boss Weak-Spot Freeze-Stun (Level 4)!
+    if (this.boss && this.boss.checkFreezeRayHit(origin, dir, this.activeControllerPos, 78)) {
+      const targetPoint = this.boss.aimCenter;
+      this.vfx.spawnFreezeBeam(muzzle, targetPoint);
+      if (this.boss.isWeakSpotOpen) {
+        if (this.boss.freezeStun(4.2)) {
+          this.bossStunsCount += 1;
+          this.sfx.playBossFreezeStun();
+          this.vfx.spawnRingWave(targetPoint, '#2cf4ff', 10);
+          this.vfx.spawnBurst(targetPoint, '#8ffcff', 28, 10, 4);
+          this.hud.showBanner(
+            `BOSS FROZEN! ❄ STUN x${this.bossStunsCount}`,
+            'Giant Boss frozen solid for 4 seconds — DASH AHEAD!',
+            'good',
+            2000,
+          );
+        }
+      } else {
+        this.vfx.spawnBurst(targetPoint, '#b86bff', 12, 6, 4);
+        this.hud.showBanner(
+          'BOSS ARMOR DEFLECTED!',
+          'Wait for the glowing cyan/gold Weak-Spot Core to open!',
+          'info',
+          1500,
+        );
+      }
+      return;
+    }
+
+    const farPoint = origin.clone().addScaledVector(dir, 38);
+    this.vfx.spawnFreezeBeam(muzzle, farPoint);
   }
 
   private triggerManualBoost(): void {
@@ -616,6 +676,13 @@ export class MoonDashGame {
       this.player.resetTo(this.currentSpawn, true);
     }
     this.aliens.pushChasersBackForRespawn(this.currentSpawn.z);
+    if (this.boss) {
+      this.boss.pushBehindZ(
+        this.currentSpawn.z + 24,
+        this.level.getApproxFloorY(this.currentSpawn.z + 24),
+        this.level.trackCenterXAtZ ? this.level.trackCenterXAtZ(this.currentSpawn.z + 24) : 0,
+      );
+    }
     this.respawnFreezeTimer = 0.36;
 
     const cpName =
@@ -839,6 +906,74 @@ export class MoonDashGame {
     }
 
     this.dangerAmount = THREE.MathUtils.clamp((17 - alienRes.closestDangerDist) / 13, 0, 1);
+
+    // Level 4 Phase 1 -> Phase 2 Rover Hangar seamless transition!
+    if (
+      this.level.mode === 'hybrid' &&
+      !this.inRoverMode &&
+      this.level.roverHangarZ !== undefined &&
+      activePos.z <= this.level.roverHangarZ + 1.8
+    ) {
+      this.inRoverMode = true;
+      this.spawnInRoverAtCheckpoint = true;
+      const hangarSpawn = this.level.roverHangarSpawn ?? new THREE.Vector3(0, 0.1, this.level.roverHangarZ - 4);
+      const keepShield = this.player.hasShield;
+      this.rover.resetTo(hangarSpawn, this.getTrackHeadingAtZ(hangarSpawn.z), false);
+      this.rover.hasShield = keepShield;
+      this.rover.forwardSpeed = 16;
+      if (this.level.parkedRoverMesh) this.level.parkedRoverMesh.visible = false;
+      this.hud.setRoverHudMode(true);
+      this.hud.setPointerLockHint(this.input.isPointerLocked, this.input.touchUiEnabled, true);
+      this.sfx.playRoverEngage();
+      this.vfx.spawnRingWave(hangarSpawn.clone().add(new THREE.Vector3(0, 1.0, 0)), '#66ff44', 9);
+      this.hud.showBanner(
+        'MOON ROVER ENGAGED! 🚙🔥',
+        this.input.touchUiEnabled
+          ? 'Drift the Launch Bridge & tap FREEZE when Boss Core opens!'
+          : 'SHIFT+A/D to Drift · W/S Drive & Reverse · Freeze the Boss!',
+        'good',
+        3200,
+      );
+    }
+
+    // Giant Alien Boss AI, Shockwave Slams & Weak-Spot Core (Level 4)!
+    let bossDistBehind = Infinity;
+    if (this.boss) {
+      const bossRes = this.boss.update(
+        dt,
+        this.simTime,
+        this.activeControllerPos,
+        this.inRoverMode,
+        this.level.getApproxFloorY,
+        centerXFn,
+        this.level.goalPosition.z,
+      );
+      bossDistBehind = bossRes.distBehind;
+      this.dangerAmount = Math.max(this.dangerAmount, bossRes.dangerAmount);
+
+      if (bossRes.stompNow) this.sfx.playBossStomp();
+      if (bossRes.shockwaveSpawnedNow) {
+        this.sfx.playShockwaveBoom();
+      }
+      if (bossRes.weakSpotOpenedNow) {
+        this.sfx.playBossWeakSpotAlert();
+        this.hud.showBanner(
+          'BOSS CORE OPEN! ❄ FREEZE IT!',
+          this.input.touchUiEnabled
+            ? 'Tap FREEZE now to stun the Giant Boss!'
+            : 'Click or press F now to freeze-stun the Giant Boss!',
+          'warn',
+          2200,
+        );
+      }
+      if (bossRes.unfrozeNow) {
+        this.sfx.playAlienUnfreeze();
+      }
+      if (bossRes.caughtPlayer || bossRes.hitByShockwave) {
+        this.handleHazardHit('alien');
+        return;
+      }
+    }
     if (
       alienRes.closestDroneBehindDist < 16 &&
       this.simTime - this.lastDroneBuzzTime > 1.5
@@ -962,17 +1097,27 @@ export class MoonDashGame {
     const camDir = new THREE.Vector3();
     this.camera.getWorldPosition(camOrigin);
     this.camera.getWorldDirection(camDir);
-    const targetLocked = this.aliens.findFreezeTarget(camOrigin, camDir, 54) !== null;
+    const bossLocked =
+      this.boss !== null &&
+      this.boss.isWeakSpotOpen &&
+      this.boss.checkFreezeRayHit(camOrigin, camDir, this.activeControllerPos, 78);
+    const targetLocked =
+      bossLocked || this.aliens.findFreezeTarget(camOrigin, camDir, 54) !== null;
 
     const progress = THREE.MathUtils.clamp(-activePos.z / this.level.totalLength, 0, 1);
+    const nearestThreatBehind = Math.min(alienRes.closestChaserBehindDist, bossDistBehind);
     const chaserAlertText =
-      alienRes.closestChaserBehindDist < 12
-        ? this.inRoverMode
-          ? 'DRONE CLOSE!'
-          : 'ALIEN CLOSE!'
-        : alienRes.closestChaserBehindDist < 26
-          ? `${Math.round(alienRes.closestChaserBehindDist)}m BEHIND`
-          : 'CLEAR';
+      this.boss && this.boss.isWeakSpotOpen
+        ? 'CORE OPEN! ❄'
+        : nearestThreatBehind < 14
+          ? this.boss
+            ? 'BOSS CLOSE!'
+            : this.inRoverMode
+              ? 'DRONE CLOSE!'
+              : 'ALIEN CLOSE!'
+          : nearestThreatBehind < 30
+            ? `${Math.round(nearestThreatBehind)}m BEHIND`
+            : 'CLEAR';
 
     this.hud.update({
       levelNumber: this.activeLevelNumber,
@@ -1000,9 +1145,9 @@ export class MoonDashGame {
       roverReverse: this.rover.isReversing,
       roverDriftCharge: this.rover.driftCharge,
       roverDrifting: this.rover.isDrifting,
-      bossActive: false,
-      bossWeakSpotOpen: false,
-      bossFrozen: false,
+      bossActive: Boolean(this.boss && this.boss.active),
+      bossWeakSpotOpen: Boolean(this.boss && this.boss.isWeakSpotOpen),
+      bossFrozen: Boolean(this.boss && this.boss.isFrozen),
       bossStuns: this.bossStunsCount,
     });
   }
@@ -1107,6 +1252,9 @@ export class MoonDashGame {
           stars: this.pickups.collectedStarsCount,
           totalStars: this.pickups.totalStars,
           aliensFrozen: this.aliensFrozenCount,
+          bossActive: Boolean(this.boss && this.boss.active),
+          bossWeakSpotOpen: Boolean(this.boss && this.boss.isWeakSpotOpen),
+          bossFrozen: Boolean(this.boss && this.boss.isFrozen),
           bossStuns: this.bossStunsCount,
           checkpointIndex: this.activeCheckpointIndex,
           elapsedSec: Number(this.runElapsed.toFixed(2)),
@@ -1190,6 +1338,12 @@ export class MoonDashGame {
         if (this.inRoverMode) this.rover.freezeCooldown = 0;
         else this.player.freezeCooldown = 0;
         this.fireFreezeRay();
+      },
+      openBossWeakSpotForQA: () => {
+        if (this.boss) {
+          this.boss.frozenTimer = 0;
+          this.boss.weakSpotTimer = 5.0;
+        }
       },
       completeCurrentLevelForQA: () => {
         this.triggerVictory();

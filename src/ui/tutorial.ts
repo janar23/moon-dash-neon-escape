@@ -430,7 +430,7 @@ export class HowToPlayModal {
   private readonly closeXBtn: HTMLButtonElement;
 
   private readonly callbacks: HowToPlayCallbacks;
-  private readonly totalPages = 5;
+  private readonly totalPages = 6;
 
   private isOpenState = false;
   private pageIndex = 0;
@@ -578,21 +578,20 @@ export class HowToPlayModal {
           <div class="guide-page-hero">
             <span class="guide-hero-icon">🛸</span>
             <div>
-              <h3 class="guide-page-heading">1. Mission Goal: Escape the Aliens!</h3>
+              <h3 class="guide-page-heading">1. 4-Level Neon Campaign &amp; Medals</h3>
               <p class="guide-page-lead">
-                Mad neon aliens just woke up on the Moon! Race across <strong>5 glowing zones</strong> to reach the bright green <strong>Escape Airlock</strong>!
+                Unlock all <strong>4 glow-in-the-dark lunar levels</strong> in order, chase <strong>🥇 Gold / 🥈 Silver / 🥉 Bronze</strong> Speed Medals, and earn the <strong>🏆 Boss Trophy</strong>!
               </p>
             </div>
           </div>
           <div class="guide-zone-strip">
-            <div class="guide-zone-pill"><span>1</span> Launch Pad</div>
-            <div class="guide-zone-pill"><span>2</span> Crater Canyon</div>
-            <div class="guide-zone-pill"><span>3</span> Laser Alley</div>
-            <div class="guide-zone-pill"><span>4</span> Alien Ambush</div>
-            <div class="guide-zone-pill goal"><span>🚀</span> Escape Airlock</div>
+            <div class="guide-zone-pill"><span>1</span> Neon Crater Run</div>
+            <div class="guide-zone-pill"><span>2</span> Rover Ridge 🚙</div>
+            <div class="guide-zone-pill"><span>3</span> Crystal Caves 💎</div>
+            <div class="guide-zone-pill goal"><span>4</span> Mothership Boss 👾</div>
           </div>
           <div class="guide-tip-box">
-            <strong>💡 Pro Tip:</strong> Follow the glowing arrows on the moon floor and collect shiny <strong>Moon Stars ★</strong> along the way!
+            <strong>🎨 Free Star Rewards:</strong> Collect <strong>Moon Stars ★</strong> across all 4 levels to unlock glowing <strong>Neon Visor Colors</strong> (Electric Lime, Solar Gold, Hyper Magenta &amp; Cosmic Aurora)!
           </div>
         </div>
       `;
@@ -606,7 +605,7 @@ export class HowToPlayModal {
             <div class="guide-page-hero">
               <span class="guide-hero-icon">📱</span>
               <div>
-                <h3 class="guide-page-heading">2. Tablet / Touch Controls</h3>
+                <h3 class="guide-page-heading">2. On-Foot Controls (Tablet)</h3>
                 <p class="guide-page-lead">
                   Big glowing thumb buttons appear automatically on touch screens (or tap <strong>📱 Touch UI</strong> anytime).
                 </p>
@@ -627,7 +626,7 @@ export class HowToPlayModal {
               </div>
               <div class="guide-ctrl-item">
                 <span class="guide-ctrl-badge">❄ FREEZE</span>
-                <div class="guide-ctrl-label"><strong>Freeze Ray</strong> — Zap aliens with smart aim assist</div>
+                <div class="guide-ctrl-label"><strong>Freeze Ray</strong> — Zap aliens &amp; Boss weak-spot!</div>
               </div>
               <div class="guide-ctrl-item">
                 <span class="guide-ctrl-badge">⚡ BOOST</span>
@@ -647,7 +646,7 @@ export class HowToPlayModal {
           <div class="guide-page-hero">
             <span class="guide-hero-icon">💻</span>
             <div>
-              <h3 class="guide-page-heading">2. Computer Controls</h3>
+              <h3 class="guide-page-heading">2. On-Foot Controls (Computer)</h3>
               <p class="guide-page-lead">
                 Every key has its own clean job — zero conflicts!
               </p>
@@ -668,7 +667,7 @@ export class HowToPlayModal {
             </div>
             <div class="guide-ctrl-item">
               <span class="guide-ctrl-badge">Click / F</span>
-              <div class="guide-ctrl-label"><strong>Freeze Ray</strong> — Freeze aliens into ice blocks</div>
+              <div class="guide-ctrl-label"><strong>Freeze Ray</strong> — Freeze aliens &amp; stun the Giant Boss</div>
             </div>
             <div class="guide-ctrl-item">
               <span class="guide-ctrl-badge">B</span>
@@ -676,7 +675,7 @@ export class HowToPlayModal {
             </div>
             <div class="guide-ctrl-item">
               <span class="guide-ctrl-badge">P / Esc</span>
-              <div class="guide-ctrl-label"><strong>Pause</strong> — Take a breather anytime</div>
+              <div class="guide-ctrl-label"><strong>Pause</strong> — Check medal times or switch levels</div>
             </div>
           </div>
         </div>
@@ -684,69 +683,102 @@ export class HowToPlayModal {
     }
 
     if (page === 2) {
-      const boostHint = this.mode === 'tablet' ? 'tap <strong>⚡ BOOST</strong>' : 'press <kbd>B</kbd>';
-      const freezeHint = this.mode === 'tablet' ? 'tap <strong>❄ FREEZE</strong>' : '<strong>Click / F</strong>';
+      const isTablet = this.mode === 'tablet';
       return `
         <div class="guide-page">
           <div class="guide-page-hero">
-            <span class="guide-hero-icon">👀</span>
+            <span class="guide-hero-icon">🚙</span>
             <div>
-              <h3 class="guide-page-heading">3. Rear-View Mirror &amp; Alien Warning</h3>
+              <h3 class="guide-page-heading">3. Moon Rover Drift Driving (Levels 2 &amp; 4)</h3>
               <p class="guide-page-lead">
-                Your space helmet has a live <strong>REAR CAM</strong> at the top so you can watch chasing aliens behind you!
+                Power-slide around glowing canyon corners, soar off jump ramps, and blast chasing alien drones!
               </p>
             </div>
           </div>
-          <div class="guide-mirror-demo">
-            <div class="demo-mirror-box safe">
-              <div class="demo-mirror-top"><span class="demo-dot green"></span> REAR CAM <em>CLEAR</em></div>
-              <div class="demo-mirror-body">Safe! Keep dashing ahead.</div>
+          <div class="guide-controls-grid">
+            <div class="guide-ctrl-item">
+              <span class="guide-ctrl-badge">${isTablet ? '🕹 Stick UP / DOWN' : 'W / ↑ &amp; S / ↓'}</span>
+              <div class="guide-ctrl-label"><strong>Gas &amp; Manual Reverse</strong> — Drive forward or back up cleanly</div>
             </div>
-            <div class="demo-mirror-box danger">
-              <div class="demo-mirror-top"><span class="demo-dot pink"></span> REAR CAM <em>ALIEN CLOSE!</em></div>
-              <div class="demo-mirror-body">Mirror pulses pink + red visor glow + warning boop!</div>
+            <div class="guide-ctrl-item">
+              <span class="guide-ctrl-badge">${isTablet ? '🕹 Stick LEFT / RIGHT' : 'A / D or ← / →'}</span>
+              <div class="guide-ctrl-label"><strong>Sharp Steering</strong> — Carve around banked neon curves</div>
+            </div>
+            <div class="guide-ctrl-item">
+              <span class="guide-ctrl-badge">${isTablet ? '🔥 Hold DRIFT' : 'SHIFT + Turn'}</span>
+              <div class="guide-ctrl-label"><strong>Power-Slide Drift</strong> — Fill the Drift Boost bar &amp; release for a mini-turbo burst!</div>
+            </div>
+            <div class="guide-ctrl-item">
+              <span class="guide-ctrl-badge">${isTablet ? '🚀 JUMP · ❄ FREEZE' : 'Space · Click / F'}</span>
+              <div class="guide-ctrl-label"><strong>Ramp Jump &amp; Freeze</strong> — Leap plasma fissures &amp; zap drones!</div>
             </div>
           </div>
-          <div class="guide-tip-box">
-            <strong>💡 Escape Trick:</strong> When the mirror flashes pink, ${boostHint} to zoom away — or turn around and ${freezeHint} to turn the alien into a neon ice cube!
+          <div class="guide-tip-box good" style="margin-top: 10px;">
+            <strong>🔥 Drift Pro Tip:</strong> Hold Drift into a curve until sparks turn gold/magenta (35%+), then let go for a huge turbo pop!
           </div>
         </div>
       `;
     }
 
     if (page === 3) {
+      const freezeHint = this.mode === 'tablet' ? 'tap <strong>❄ FREEZE</strong>' : '<strong>Click / F</strong>';
+      return `
+        <div class="guide-page">
+          <div class="guide-page-hero">
+            <span class="guide-hero-icon">👾</span>
+            <div>
+              <h3 class="guide-page-heading">4. Rear-View Mirror &amp; Giant Boss Freeze-Stun</h3>
+              <p class="guide-page-lead">
+                Your live <strong>REAR CAM</strong> shows chasing aliens, flying drones, and the <strong>Giant Neon Alien Boss</strong> right behind you!
+              </p>
+            </div>
+          </div>
+          <div class="guide-mirror-demo">
+            <div class="demo-mirror-box safe">
+              <div class="demo-mirror-top"><span class="demo-dot green"></span> REAR CAM <em>CLEAR</em></div>
+              <div class="demo-mirror-body">Watch the mirror for drones or Boss stomps behind your bumper!</div>
+            </div>
+            <div class="demo-mirror-box danger">
+              <div class="demo-mirror-top"><span class="demo-dot pink"></span> REAR CAM <em>CORE OPEN! ❄</em></div>
+              <div class="demo-mirror-body">Boss Weak-Spot Core glows cyan/gold — ${freezeHint} to freeze it solid for 4s!</div>
+            </div>
+          </div>
+          <div class="guide-tip-box">
+            <strong>💥 Boss Shockwaves:</strong> When the Giant Boss slams the deck, a glowing neon ring races toward you — tap <strong>Jump</strong> to hop right over it!
+          </div>
+        </div>
+      `;
+    }
+
+    if (page === 4) {
       const boostKey = this.mode === 'tablet' ? 'BOOST' : 'B';
       return `
         <div class="guide-page">
           <div class="guide-page-hero">
-            <span class="guide-hero-icon">⚡</span>
+            <span class="guide-hero-icon">💎</span>
             <div>
-              <h3 class="guide-page-heading">4. Super Moon Power-Ups</h3>
+              <h3 class="guide-page-heading">5. Crystal Caves, Power-Ups &amp; Visor Colors</h3>
               <p class="guide-page-lead">
-                Master your suit gear and grab glowing neon pickups along the crater run!
+                Master stealth cover, vertical climbs, and glowing neon pickups across all 4 levels!
               </p>
             </div>
           </div>
           <div class="guide-powerups-grid">
             <div class="guide-pu-card">
+              <div class="guide-pu-icon">🔦</div>
+              <div><strong>Spotlight Stealth (L3)</strong> — Hide behind tall glowing crystal pillars so patrol cones don't spot you, OR freeze them!</div>
+            </div>
+            <div class="guide-pu-card">
               <div class="guide-pu-icon">🚀</div>
-              <div><strong>Jetpack</strong> — Hold jump in mid-air to float across wide craters. Recharges fast when you land!</div>
-            </div>
-            <div class="guide-pu-card">
-              <div class="guide-pu-icon">❄</div>
-              <div><strong>Freeze Ray</strong> — Turns chaser &amp; patrol aliens into shimmering <strong>ice blocks for 4 seconds</strong>!</div>
-            </div>
-            <div class="guide-pu-card">
-              <div class="guide-pu-icon">⚡</div>
-              <div><strong>Speed Boots</strong> — Trigger anytime with <strong>${boostKey}</strong>, or grab green boots on the track for mega turbo!</div>
+              <div><strong>Recharge Pads (L3)</strong> — Step on golden pads in the Vertical Crystal Shaft to instantly refill Jetpack fuel to 100%!</div>
             </div>
             <div class="guide-pu-card">
               <div class="guide-pu-icon">🛡</div>
-              <div><strong>Neon Shield</strong> — Blocks <strong>1 alien bump or laser hit</strong> with a cool shatter wave!</div>
+              <div><strong>Neon Shield &amp; Boost</strong> — Shield blocks 1 bump/laser; hit <strong>${boostKey}</strong> or grab green Turbo pickups to zoom!</div>
             </div>
-            <div class="guide-pu-card wide">
-              <div class="guide-pu-icon">★</div>
-              <div><strong>20 Moon Stars</strong> — Floating in jump arcs &amp; neon rings. Collect them all to set a shiny local record!</div>
+            <div class="guide-pu-card">
+              <div class="guide-pu-icon">🎨</div>
+              <div><strong>Unlockable Visors</strong> — Collect Stars across levels to unlock 5 neon visor tints in the <strong>VISORS</strong> picker!</div>
             </div>
           </div>
         </div>
@@ -758,7 +790,7 @@ export class HowToPlayModal {
         <div class="guide-page-hero">
           <span class="guide-hero-icon">🏁</span>
           <div>
-            <h3 class="guide-page-heading">5. Checkpoints &amp; Instant Respawn</h3>
+            <h3 class="guide-page-heading">6. Checkpoints &amp; Instant Respawn</h3>
             <p class="guide-page-lead">
               Never worry about losing your whole run — Moon Dash is built for non-stop fun!
             </p>
@@ -767,15 +799,15 @@ export class HowToPlayModal {
         <div class="guide-cp-cards">
           <div class="guide-cp-card">
             <div class="guide-cp-title">🟢 Glowing Checkpoint Arches</div>
-            <p>Run through Checkpoint Beacons in Zone 2 and Zone 3 to lock in your progress automatically with neon fireworks!</p>
+            <p>Every level has glowing Checkpoint Beacons (including the Level 4 Rover Hangar!) that lock in your progress with neon fireworks!</p>
           </div>
           <div class="guide-cp-card">
             <div class="guide-cp-title">💫 Instant BOING Respawn</div>
-            <p>Fall in a crater, touch a laser, or get tagged? You bounce right back to your latest checkpoint in under half a second — and aliens get pushed safely back!</p>
+            <p>Fall in a fissure, touch a laser, or get tagged? Bounce right back to your latest checkpoint in under half a second — enemies get pushed safely back!</p>
           </div>
         </div>
         <div class="guide-tip-box good">
-          <strong>🚀 Ready to try it live?</strong> Tap <strong>Play With Tutorial</strong> below to practice each move step-by-step right inside the game!
+          <strong>🚀 Ready to practice?</strong> Tap <strong>Play With Tutorial</strong> to try Level 1's live interactive coach step-by-step!
         </div>
       </div>
     `;
