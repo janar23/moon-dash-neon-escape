@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Moon Dash: Neon Alien Escape</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Helmet Visor Frame & Edge VFX -->
+      <div id="visor-layer" class="hidden" aria-hidden="true">
+        <div class="visor-vignette"></div>
+        <div class="visor-arc visor-arc-top"></div>
+        <div class="visor-arc visor-arc-bottom"></div>
+        <div id="danger-glow" class="edge-glow danger-glow"></div>
+        <div id="shield-glow" class="edge-glow shield-glow"></div>
+        <div id="speed-glow" class="edge-glow speed-glow"></div>
+        <div id="respawn-flash" class="respawn-flash"></div>
+        <div id="crosshair" class="crosshair">
+          <span class="crosshair-dot"></span>
+          <span class="crosshair-ring"></span>
+        </div>
+      </div>
+
+      <!-- Gameplay HUD -->
+      <div id="hud-layer" class="hidden">
+        <!-- Top Row: Left Stats | Center Rear-View Mirror | Right Controls & Progress -->
+        <div class="hud-top">
+          <div class="hud-panel hud-stats">
+            <div class="stat-pill">
+              <span class="stat-icon">⏱</span>
+              <span id="hud-timer" class="stat-value">00:00.0</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-icon star-icon">★</span>
+              <span id="hud-stars" class="stat-value">0/20</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-icon ice-icon">❄</span>
+              <span id="hud-frozen" class="stat-value">0</span>
+            </div>
+          </div>
+
+          <!-- Real-Time Rear-View Mirror Frame -->
+          <div id="rear-mirror-shell" class="rear-mirror-shell">
+            <div class="rear-mirror-header">
+              <span class="rear-mirror-dot"></span>
+              <span class="rear-mirror-label">REAR CAM</span>
+              <span id="rear-mirror-alert" class="rear-mirror-alert">CLEAR</span>
+            </div>
+            <div id="rear-mirror-window" class="rear-mirror-window"></div>
+          </div>
+
+          <div class="hud-right-controls">
+            <button id="btn-touch-toggle" class="hud-btn" type="button" title="Toggle Touch Controls">
+              📱 Touch UI
+            </button>
+            <button id="btn-mute" class="hud-btn" type="button" title="Mute / Unmute Sound">
+              🔊 Sound
+            </button>
+            <button id="btn-pause" class="hud-btn" type="button" title="Pause Game (P)">
+              ⏸
+            </button>
+          </div>
+        </div>
+
+        <!-- Distance to Escape Pad Progress Bar -->
+        <div class="progress-track-wrap">
+          <div class="progress-meta">
+            <span id="hud-zone" class="zone-badge">ZONE 1 · LAUNCH PAD</span>
+            <span id="hud-distance" class="distance-label">520m TO ESCAPE PAD</span>
+          </div>
+          <div class="progress-bar">
+            <div id="hud-progress-fill" class="progress-fill"></div>
+            <div class="progress-marker" style="left: 39.4%" title="Checkpoint 1"></div>
+            <div class="progress-marker" style="left: 60.6%" title="Checkpoint 2"></div>
+            <div class="progress-goal" title="Escape Pad">🚀</div>
+          </div>
+        </div>
+
+        <!-- Center Event Toast / Banner -->
+        <div id="banner-toast" class="banner-toast hidden" role="status" aria-live="polite">
+          <div id="banner-title" class="banner-title"></div>
+          <div id="banner-sub" class="banner-sub"></div>
+        </div>
+
+        <!-- Pointer Lock / Look Hint (Desktop Only) -->
+        <div id="look-hint" class="look-hint hidden">
+          Click screen to lock mouse · Drag to look · Q/E to turn
+        </div>
+
+        <!-- Bottom Status Meters: Jetpack, Freeze Ray, Power-Ups -->
+        <div class="hud-bottom">
+          <div class="meter-card">
+            <div class="meter-header">
+              <span>🚀 JETPACK</span>
+              <span id="hud-jetpack-pct">100%</span>
+            </div>
+            <div class="meter-bar">
+              <div id="hud-jetpack-fill" class="meter-fill jetpack-fill"></div>
+            </div>
+          </div>
+
+          <div class="powerup-badges">
+            <div id="badge-shield" class="power-badge shield-badge inactive">
+              <span class="power-icon">🛡</span>
+              <span class="power-text">SHIELD</span>
+            </div>
+            <div id="badge-speed" class="power-badge speed-badge inactive">
+              <span class="power-icon">⚡</span>
+              <span id="badge-speed-text" class="power-text">BOOST READY</span>
+            </div>
+          </div>
+
+          <div class="meter-card">
+            <div class="meter-header">
+              <span>❄ FREEZE RAY</span>
+              <span id="hud-freeze-state">READY</span>
+            </div>
+            <div class="meter-bar">
+              <div id="hud-freeze-fill" class="meter-fill freeze-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tablet / Touch Controls Overlay -->
+      <div id="touch-layer" class="hidden">
+        <div id="touch-look-zone" class="touch-look-zone"></div>
+
+        <div id="joystick-zone" class="joystick-zone">
+          <div class="joystick-base">
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+          <div class="touch-label">MOVE</div>
+        </div>
+
+        <div class="touch-actions">
+          <button id="touch-boost" class="touch-btn touch-btn-boost" type="button">
+            <span class="touch-btn-icon">⚡</span>
+            <span class="touch-btn-text">BOOST</span>
+          </button>
+          <button id="touch-freeze" class="touch-btn touch-btn-freeze" type="button">
+            <span class="touch-btn-icon">❄</span>
+            <span class="touch-btn-text">FREEZE</span>
+          </button>
+          <button id="touch-jump" class="touch-btn touch-btn-jump" type="button">
+            <span class="touch-btn-icon">🚀</span>
+            <span class="touch-btn-text">JUMP / JET</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Title Overlay -->
+      <div id="title-overlay" class="screen-overlay">
+        <div class="overlay-card title-card">
+          <div class="level-tag">TEST LEVEL 1 · NEON CRATER RUN</div>
+          <h1 class="game-title">
+            <span class="title-cyan">MOON DASH</span>
+            <span class="title-magenta">NEON ALIEN ESCAPE</span>
+          </h1>
+          <p class="title-tagline">
+            Jetpack over glowing craters, dodge neon lasers, freeze aliens, and reach the Escape Pad!
+          </p>
+
+          <div class="control-chips">
+            <div class="chip"><span class="chip-key">WASD / 🕹</span> Move</div>
+            <div class="chip"><span class="chip-key">SPACE / 🚀</span> Jump + Jetpack</div>
+            <div class="chip"><span class="chip-key">CLICK / F / ❄</span> Freeze Ray</div>
+            <div class="chip"><span class="chip-key">E / ⚡</span> Speed Boost</div>
+          </div>
+
+          <div id="title-best-row" class="best-row hidden">
+            <span>🏆 Best Time: <strong id="title-best-time">--:--.-</strong></span>
+            <span>★ Best Stars: <strong id="title-best-stars">0/20</strong></span>
+          </div>
+
+          <button id="btn-play" class="primary-cta" type="button">
+            PLAY LEVEL 1
+          </button>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="screen-overlay hidden">
+        <div class="overlay-card compact-card">
+          <h2 class="overlay-heading">PAUSED</h2>
+          <div class="control-chips">
+            <div class="chip"><span class="chip-key">WASD / Arrows</span> Move</div>
+            <div class="chip"><span class="chip-key">Mouse / Drag / Q-E</span> Look</div>
+            <div class="chip"><span class="chip-key">Space / Shift</span> Jump &amp; Jetpack</div>
+            <div class="chip"><span class="chip-key">Click / F</span> Freeze Ray</div>
+            <div class="chip"><span class="chip-key">E</span> Speed Boost</div>
+          </div>
+          <div class="overlay-actions">
+            <button id="btn-resume" class="primary-cta" type="button">RESUME</button>
+            <button id="btn-restart-pause" class="secondary-cta" type="button">RESTART LEVEL</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Victory Overlay -->
+      <div id="victory-overlay" class="screen-overlay hidden">
+        <div class="overlay-card victory-card">
+          <div class="level-tag victory-tag">ESCAPE AIRLOCK REACHED!</div>
+          <h2 class="victory-title">MOON ESCAPE COMPLETE!</h2>
+          <div id="victory-new-best" class="new-best-pill hidden">🏆 NEW BEST TIME!</div>
+
+          <div class="victory-stats">
+            <div class="v-stat">
+              <div class="v-stat-label">TIME</div>
+              <div id="v-time" class="v-stat-value">00:00.0</div>
+            </div>
+            <div class="v-stat">
+              <div class="v-stat-label">BEST TIME</div>
+              <div id="v-best-time" class="v-stat-value">00:00.0</div>
+            </div>
+            <div class="v-stat">
+              <div class="v-stat-label">STARS</div>
+              <div id="v-stars" class="v-stat-value">0/20</div>
+            </div>
+            <div class="v-stat">
+              <div class="v-stat-label">ALIENS FROZEN</div>
+              <div id="v-frozen" class="v-stat-value">0</div>
+            </div>
+          </div>
+
+          <div class="overlay-actions">
+            <button id="btn-play-again" class="primary-cta" type="button">PLAY AGAIN</button>
+            <button id="btn-back-title" class="secondary-cta" type="button">TITLE SCREEN</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,202 @@
+import * as THREE from 'three';
+import { createEarthTexture } from './textures';
+
+export interface NeonSpaceEnvironment {
+  group: THREE.Group;
+  earth: THREE.Mesh;
+  ringedPlanet: THREE.Group;
+  starfield: THREE.Points;
+  update: (time: number, playerZ: number) => void;
+}
+
+/**
+ * Builds the dark starry space sky, glowing Earth, neon ringed gas giant,
+ * soft horizon nebula glow, and readable moon lighting.
+ */
+export function buildNeonSpaceEnvironment(scene: THREE.Scene): NeonSpaceEnvironment {
+  scene.background = new THREE.Color('#06091c');
+  scene.fog = new THREE.FogExp2('#0b1130', 0.0052);
+
+  // Bright, readable glow-in-the-dark lighting (never pitch black!)
+  const hemiLight = new THREE.HemisphereLight('#78d7ff', '#311a66', 1.25);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight('#cbeeff', 1.35);
+  dirLight.position.set(40, 85, 35);
+  scene.add(dirLight);
+
+  const rimLight = new THREE.DirectionalLight('#ff56e8', 0.65);
+  rimLight.position.set(-55, 40, -120);
+  scene.add(rimLight);
+
+  const group = new THREE.Group();
+  scene.add(group);
+
+  // 1. Multi-color neon starfield dome (follows player smoothly)
+  const starCount = 1600;
+  const positions = new Float32Array(starCount * 3);
+  const colors = new Float32Array(starCount * 3);
+  const palette = [
+    new THREE.Color('#ffffff'),
+    new THREE.Color('#7cf6ff'),
+    new THREE.Color('#ff8ef4'),
+    new THREE.Color('#b69bff'),
+    new THREE.Color('#a6ff96'),
+  ];
+
+  for (let i = 0; i < starCount; i++) {
+    // Deterministic pseudo-random distribution on upper & surrounding sphere
+    const u = ((i * 2654435761) % 10000) / 10000;
+    const v = ((i * 1597334677) % 10000) / 10000;
+    const theta = u * Math.PI * 2;
+    const phi = Math.acos(2 * v - 1) * 0.72; // Mostly above horizon
+    const radius = 260 + (i % 5) * 35;
+
+    positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+    positions[i * 3 + 1] = Math.abs(radius * Math.cos(phi)) - 20;
+    positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+
+    const col = palette[i % palette.length];
+    colors[i * 3] = col.r;
+    colors[i * 3 + 1] = col.g;
+    colors[i * 3 + 2] = col.b;
+  }
+
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const starMat = new THREE.PointsMaterial({
+    size: 2.2,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.92,
+    fog: false,
+    depthWrite: false,
+  });
+  const starfield = new THREE.Points(starGeo, starMat);
+  group.add(starfield);
+
+  // 2. Soft glowing nebula horizon ring
+  const horizonGeo = new THREE.CylinderGeometry(310, 310, 95, 48, 1, true);
+  const horizonMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTopColor: { value: new THREE.Color('#070b24') },
+      uMidColor: { value: new THREE.Color('#2d1666') },
+      uBottomColor: { value: new THREE.Color('#0e4d6c') },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uTopColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uBottomColor;
+      varying vec2 vUv;
+      void main() {
+        vec3 col = mix(uBottomColor, uMidColor, smoothstep(0.0, 0.45, vUv.y));
+        col = mix(col, uTopColor, smoothstep(0.45, 1.0, vUv.y));
+        float alpha = (1.0 - smoothstep(0.55, 1.0, vUv.y)) * 0.55;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+  const horizonCylinder = new THREE.Mesh(horizonGeo, horizonMat);
+  horizonCylinder.position.y = 22;
+  group.add(horizonCylinder);
+
+  // 3. Glowing Earth rising ahead-left in the moon sky
+  const earthGeo = new THREE.SphereGeometry(28, 32, 24);
+  const earthTex = createEarthTexture();
+  const earthMat = new THREE.MeshStandardMaterial({
+    map: earthTex,
+    emissive: new THREE.Color('#13538c'),
+    emissiveIntensity: 0.55,
+    roughness: 0.5,
+    fog: false,
+  });
+  const earth = new THREE.Mesh(earthGeo, earthMat);
+  earth.position.set(-72, 68, -210);
+  group.add(earth);
+
+  // Atmospheric halo around Earth
+  const haloGeo = new THREE.SphereGeometry(31.5, 24, 18);
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: '#34e8ff',
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.BackSide,
+    fog: false,
+  });
+  earth.add(new THREE.Mesh(haloGeo, haloMat));
+
+  // 4. Neon Ringed Planet on the right sky
+  const ringedPlanet = new THREE.Group();
+  const planetMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(18, 28, 20),
+    new THREE.MeshStandardMaterial({
+      color: '#b84bff',
+      emissive: '#6e1ec9',
+      emissiveIntensity: 0.7,
+      roughness: 0.4,
+      fog: false,
+    }),
+  );
+  ringedPlanet.add(planetMesh);
+
+  const ringMesh = new THREE.Mesh(
+    new THREE.RingGeometry(23, 35, 48),
+    new THREE.MeshBasicMaterial({
+      color: '#ff49e8',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.65,
+      fog: false,
+    }),
+  );
+  ringMesh.rotation.x = Math.PI * 0.42;
+  ringMesh.rotation.y = 0.35;
+  ringedPlanet.add(ringMesh);
+  ringedPlanet.position.set(112, 82, -230);
+  group.add(ringedPlanet);
+
+  // 5. Distant glowing moon mountain silhouette ring
+  const ridgeGroup = new THREE.Group();
+  const ridgeMat = new THREE.MeshStandardMaterial({
+    color: '#171c42',
+    emissive: '#1e2560',
+    emissiveIntensity: 0.45,
+    flatShading: true,
+    fog: true,
+  });
+  for (let i = 0; i < 24; i++) {
+    const angle = (i / 24) * Math.PI * 2;
+    const dist = 170 + (i % 3) * 26;
+    const h = 24 + (i % 5) * 14;
+    const r = 18 + (i % 4) * 10;
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), ridgeMat);
+    peak.position.set(Math.cos(angle) * dist, h * 0.35 - 12, Math.sin(angle) * dist);
+    ridgeGroup.add(peak);
+  }
+  group.add(ridgeGroup);
+
+  return {
+    group,
+    earth,
+    ringedPlanet,
+    starfield,
+    update(time: number, playerZ: number) {
+      group.position.z = playerZ;
+      earth.rotation.y = time * 0.05;
+      ringedPlanet.rotation.y = -time * 0.04;
+      starfield.rotation.y = time * 0.004;
+    },
+  };
+}
