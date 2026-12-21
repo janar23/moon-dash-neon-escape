@@ -59,13 +59,34 @@ Touch controls appear automatically on touch devices (and can be toggled anytime
 ## Run & Build Locally
 
 ```bash
-npm install
+npm ci           # Or `npm install` — installs locked dev & runtime dependencies
 npm run dev      # Start local dev server
-npm run build    # Type-check and build production bundle in dist/
+npm run build    # Type-check (`tsc`) and build subpath-safe static bundle in dist/
 npm run preview  # Preview the built app locally
 ```
 
-## Privacy & Architecture
-- **Zero external runtime assets or CDNs**: all neon textures, 3D geometry, and procedural Web Audio sci-fi SFX are generated in-browser.
-- **No accounts, logins, ads, or tracking**: only local campaign progress, best times/stars/medals, selected visor color, and tutorial completion state are stored in `localStorage`.
+## Hosting on GitHub Pages
+
+The Vite build is configured with `base: './'` (`vite.config.ts`) so the static bundle in `dist/` runs identically at a root domain, under a GitHub Pages repository subpath (e.g. `https://<owner>.github.io/moon-dash-neon-escape/`), or in local preview.
+
+A least-privilege GitHub Actions workflow is included at [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) (triggered on pushes to `main` and manual `workflow_dispatch`):
+
+1. Ensure the repository is eligible for GitHub Pages (public repo on GitHub Free, or private repo on a paid plan that includes private Pages).
+2. In GitHub, open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
+3. Push to `main` or manually run **Deploy to GitHub Pages** from the **Actions** tab.
+4. `public/.nojekyll` is copied into `dist/` so GitHub Pages serves static assets directly without Jekyll processing.
+
+## Privacy & Security Posture
+
+- **No backend & zero external runtime dependencies**: all neon textures, 3D geometry, SVG favicon (`public/favicon.svg`), and procedural Web Audio sci-fi SFX are generated in-browser with zero CDNs, API calls, or third-party scripts.
+- **No accounts, logins, ads, or tracking**: only local campaign progress, best times/stars/medals, selected visor color, and tutorial completion state are stored in the player's browser `localStorage`.
+- **Unlisted & search-engine blocking**:
+  - `index.html` includes `<meta name="robots" content="noindex, nofollow, noarchive">` and `<meta name="referrer" content="no-referrer">`.
+  - `public/robots.txt` blocks all crawlers (`User-agent: *` / `Disallow: /`).
+- **Strict Content Security Policy (`<meta>` CSP)**:
+  - `index.html` enforces `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none';` — blocking external scripts, network requests, plugins/objects, and form submissions.
+- **GitHub Pages header limitation & alternatives**:
+  - GitHub Pages does not allow custom HTTP response headers, so header-only directives (`frame-ancestors`, `X-Robots-Tag`, `Strict-Transport-Security`, `X-Content-Type-Options`) are not configurable there; browser enforcement relies on the `<meta>` CSP, referrer policy, and `robots.txt`.
+  - If you make a repository public to use free GitHub Pages, double-check that your GitHub account uses a **noreply commit email** (so personal email addresses are not exposed in public git metadata) and keep personal info out of commits and docs.
+  - If you want to keep the source repository **private** for free *and* add custom HTTP security headers (such as `X-Robots-Tag: noindex, nofollow` and `frame-ancestors 'none'`), consider deploying the same `dist/` build to **Cloudflare Pages** (which builds directly from a private repo with `npm run build` → `dist/`).
 - Modular layout (`src/game/`, `src/levels/`, `src/entities/`, `src/ui/`, `src/audio/`).

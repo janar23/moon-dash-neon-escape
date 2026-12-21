@@ -1,7 +1,22 @@
 # Handoff
 
 ## Current Status
-All **4 Levels** of **Moon Dash: Neon Alien Escape** — **Level 1: Neon Crater Run**, **Level 2: Rover Ridge (Drift Moon Rover)**, **Level 3: Crystal Laser Caves (Spotlight Stealth + Vertical Jetpack Climb)**, and **Level 4: Mothership Escape (Giant Alien Boss Finale + Rocket Launch & Dancing Aliens Celebration)** — along with **Unlock-in-Order Progression**, **Speed Medals**, **Unlockable Neon Visor Colors**, **Boss Trophy**, **6-Page How to Play Guide**, and **Desktop + Tablet Touch UI** are complete, production-built (`tsc && vite build`), and browser-verified with zero console/page errors.
+All **4 Levels** of **Moon Dash: Neon Alien Escape** — **Level 1: Neon Crater Run**, **Level 2: Rover Ridge (Drift Moon Rover)**, **Level 3: Crystal Laser Caves (Spotlight Stealth + Vertical Jetpack Climb)**, and **Level 4: Mothership Escape (Giant Alien Boss Finale + Rocket Launch & Dancing Aliens Celebration)** — along with **Unlock-in-Order Progression**, **Speed Medals**, **Unlockable Neon Visor Colors**, **Boss Trophy**, **6-Page How to Play Guide**, **Desktop + Tablet Touch UI**, and **GitHub Pages Privacy & Security Hardening** are complete, production-built (`tsc && vite build`), and browser-verified with zero console/page/CSP errors.
+
+## GitHub Pages Hosting & Privacy/Security Hardening
+- **Subpath-Safe Build** (`vite.config.ts`): Verified `base: './'` so `dist/index.html` emits relative `./assets/...` and `./favicon.svg` paths that work identically on root domains, GitHub Pages subpaths (`/moon-dash-neon-escape/`), and local preview.
+- **Search-Engine Blocking & Browser Hardening** (`index.html`, `public/robots.txt`, `public/.nojekyll`, `public/favicon.svg`):
+  - Added `<meta name="robots" content="noindex, nofollow, noarchive">` and `<meta name="referrer" content="no-referrer">`.
+  - Added strict `<meta http-equiv="Content-Security-Policy">` (`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none';`) — omitting header-only `frame-ancestors` to prevent Chrome console warnings.
+  - Added `public/robots.txt` (`User-agent: *` / `Disallow: /`), empty `public/.nojekyll`, and local `public/favicon.svg` (eliminating `/favicon.ico` 404s).
+  - Audited `index.html`, `src/`, `public/`, and docs: zero personal info, zero external URLs, zero analytics/trackers, zero backend dependencies.
+- **GitHub Actions Pages Workflow** (`.github/workflows/deploy-pages.yml`):
+  - Least-privilege `permissions` (`contents: read`, `pages: write`, `id-token: write`), `concurrency` group `"pages"`, triggered on `push` to `main` and `workflow_dispatch`.
+  - Uses `actions/checkout@v4`, `actions/setup-node@v4` (Node 20, `cache: 'npm'`), `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (`path: dist`), and `actions/deploy-pages@v4`.
+- **Owner Checklist Before Enabling Public Hosting**:
+  - Repository remains **PRIVATE** and GitHub Pages is **not** yet enabled.
+  - When ready for GitHub Pages: confirm commit email privacy (noreply email), switch repo visibility if needed, and enable **Settings → Pages → Source: GitHub Actions**.
+  - Note: GitHub Pages does not support custom HTTP response headers; if you prefer keeping the repo private for free and adding HTTP security headers (`X-Robots-Tag`, `frame-ancestors 'none'`), **Cloudflare Pages** can build the same `dist/` bundle directly from the private repo.
 
 ## Architecture & What Was Built
 - **Campaign Progression, Medals & Visor Rewards** (`src/game/progress.ts`, `src/ui/hud.ts`, `index.html`, `src/style.css`):
@@ -30,6 +45,9 @@ All **4 Levels** of **Moon Dash: Neon Alien Escape** — **Level 1: Neon Crater 
   - Level 1's 6-step `TutorialCoach` preserved intact; `HowToPlayModal` expanded to 6 pages covering all 4 levels, Rover drift controls, Boss Freeze-Stun, Caves, Medals, and Visor Colors with Computer/Tablet toggle.
 
 ## Browser Verification Summary
+- **GitHub Pages Hardening Verification**:
+  - `npm ci && npm run build` (`tsc && vite build`) passed cleanly, outputting `dist/robots.txt`, `dist/.nojekyll`, `dist/favicon.svg`, and `dist/index.html` with relative `./assets/...` paths and `robots`, `referrer`, and `Content-Security-Policy` meta tags.
+  - Headless Chrome verified `dist/` served on port `4183` at both `/` and subpath `/moon-dash-neon-escape/` with **0 console errors**, **0 CSP violation warnings/errors**, **0 uncaught page errors**, **0 failed (4xx/5xx) requests**, and **0 external network requests** across the Title screen, How to Play modal, Levels modal, Visors modal, and Level 1 gameplay (Rear-View Mirror rendering cleanly).
 - `npm run build` (`tsc && vite build`) passed cleanly with zero TypeScript or bundler errors.
 - Headless Chrome (Playwright) verified `dist/` served on port `4181` across **Desktop (`1280x720`)**, **Tablet Portrait (`820x1180`)**, and **Tablet Landscape (`1024x768`)** with **0 console errors** and **0 uncaught page errors**:
   - **Progression & Rewards**: Verified fresh `localStorage` locks Levels 2–4, beating Level 1 unlocks Level 2 and persists across reload, completing Levels 2–4 unlocks sequentially, awards Gold/Silver/Bronze Medals & Boss Trophy, and Cosmic Aurora Visor unlocks and applies `.visor-aurora` live.
