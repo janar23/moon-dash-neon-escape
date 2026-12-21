@@ -61,6 +61,24 @@ export class VfxManager {
     this.spawnBurst(end, '#6efcff', 14, 7.5, 4);
   }
 
+  public spawnTripleFreezeWave(
+    muzzle: THREE.Vector3,
+    forwardDir: THREE.Vector3,
+    range = 42,
+  ): void {
+    const up = new THREE.Vector3(0, 1, 0);
+    const angles = [-0.26, 0, 0.26];
+    for (const a of angles) {
+      const fanDir = forwardDir.clone().applyAxisAngle(up, a).normalize();
+      const end = muzzle.clone().addScaledVector(fanDir, range);
+      this.spawnFreezeBeam(muzzle, end);
+    }
+    // Expanding neon frost arc wave ahead of the muzzle!
+    const arcOrigin = muzzle.clone().addScaledVector(forwardDir, 3.2);
+    this.spawnRingWave(arcOrigin, '#6efcff', 8.5);
+    this.spawnBurst(arcOrigin, '#b8ffff', 18, 9.5, 3);
+  }
+
   public spawnBurst(
     origin: THREE.Vector3,
     color: string,

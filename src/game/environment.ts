@@ -230,6 +230,63 @@ export function buildNeonSpaceEnvironment(scene: THREE.Scene): NeonSpaceEnvironm
         horizonMat.uniforms.uMidColor.value.set('#44105e');
         horizonMat.uniforms.uBottomColor.value.set('#144a72');
         starfield.visible = true;
+      } else if (theme === 'bubbles') {
+        // Level 5: Giant iridescent Bubble Dome pastel-neon sky (bright & joyful!)
+        scene.background = new THREE.Color('#0c1332');
+        scene.fog = new THREE.FogExp2('#172352', 0.004);
+        hemiLight.color.set('#a8fff4');
+        hemiLight.groundColor.set('#5e2a82');
+        hemiLight.intensity = 1.52;
+        dirLight.color.set('#e8fbff');
+        dirLight.intensity = 1.48;
+        rimLight.color.set('#ff82e8');
+        rimLight.intensity = 0.95;
+        earth.visible = true;
+        ringedPlanet.visible = true;
+        ridgeGroup.visible = false;
+        horizonCylinder.visible = true;
+        horizonMat.uniforms.uTopColor.value.set('#141e4d');
+        horizonMat.uniforms.uMidColor.value.set('#5c2485');
+        horizonMat.uniforms.uBottomColor.value.set('#167a8a');
+        starfield.visible = true;
+      } else if (theme === 'meteor') {
+        // Level 6: Dramatic Meteor Storm Highway orbiting a ringed storm planet!
+        scene.background = new THREE.Color('#0d0618');
+        scene.fog = new THREE.FogExp2('#1f0c2e', 0.0044);
+        hemiLight.color.set('#ffd29c');
+        hemiLight.groundColor.set('#4c155e');
+        hemiLight.intensity = 1.42;
+        dirLight.color.set('#ffe4b8');
+        dirLight.intensity = 1.48;
+        rimLight.color.set('#ff3ec8');
+        rimLight.intensity = 1.05;
+        earth.visible = false;
+        ringedPlanet.visible = true;
+        ridgeGroup.visible = false;
+        horizonCylinder.visible = true;
+        horizonMat.uniforms.uTopColor.value.set('#12061f');
+        horizonMat.uniforms.uMidColor.value.set('#661954');
+        horizonMat.uniforms.uBottomColor.value.set('#803812');
+        starfield.visible = true;
+      } else if (theme === 'warp') {
+        // Level 7: Electric-Violet / Cyan / Gold Orbital Warp Station!
+        scene.background = new THREE.Color('#08061f');
+        scene.fog = new THREE.FogExp2('#150c3d', 0.0048);
+        hemiLight.color.set('#a2ecff');
+        hemiLight.groundColor.set('#4c1f8c');
+        hemiLight.intensity = 1.48;
+        dirLight.color.set('#e6f8ff');
+        dirLight.intensity = 1.42;
+        rimLight.color.set('#ffd24d');
+        rimLight.intensity = 0.95;
+        earth.visible = true;
+        ringedPlanet.visible = true;
+        ridgeGroup.visible = false;
+        horizonCylinder.visible = true;
+        horizonMat.uniforms.uTopColor.value.set('#0a0624');
+        horizonMat.uniforms.uMidColor.value.set('#3d1478');
+        horizonMat.uniforms.uBottomColor.value.set('#145a7d');
+        starfield.visible = true;
       } else {
         // Default starry lunar space vista (Levels 1 & 2)
         scene.background = new THREE.Color('#06091c');

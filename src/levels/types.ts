@@ -4,7 +4,7 @@ import type { LevelNumber } from '../game/progress';
 
 export type LaserGateKind = 'vertical' | 'horizontal' | 'timed' | 'crisscross';
 
-export type EnvironmentTheme = 'space' | 'caves' | 'mothership';
+export type EnvironmentTheme = 'space' | 'caves' | 'mothership' | 'bubbles' | 'meteor' | 'warp';
 
 export type LevelPlayMode = 'foot' | 'rover' | 'hybrid';
 
@@ -38,12 +38,48 @@ export interface RechargePadRuntime {
   boostY?: number;
 }
 
+export interface BouncePadRuntime {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  bouncePower: number;
+  forwardBoost?: number;
+  mesh?: THREE.Object3D;
+}
+
+export interface WarpPortalRuntime {
+  id: string;
+  pairId: string;
+  color: string;
+  label: string;
+  position: THREE.Vector3;
+  targetPosition: THREE.Vector3;
+  targetYaw?: number;
+  radius: number;
+  mesh: THREE.Group;
+}
+
+export interface BreakableBarricadeRuntime {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  halfW: number;
+  height: number;
+  broken: boolean;
+  group: THREE.Group;
+  reset: () => void;
+  smash: () => void;
+}
+
 export interface CheckpointRuntime {
   index: number;
   label: string;
   z: number;
   spawnPos: THREE.Vector3;
-  /** Optional rover mode state at this checkpoint (for hybrid Level 4) */
+  /** Optional rover mode state at this checkpoint (for hybrid levels) */
   spawnInRover?: boolean;
   reached: boolean;
   beaconGroup: THREE.Group;
@@ -55,7 +91,19 @@ export interface StarSpawn {
   position: THREE.Vector3;
 }
 
-export type PowerUpKind = 'shield' | 'speed';
+export interface CoinSpawn {
+  id: string;
+  position: THREE.Vector3;
+  value?: number;
+}
+
+export type PowerUpKind =
+  | 'shield'
+  | 'speed'
+  | 'magnet'
+  | 'timeslow'
+  | 'cloak'
+  | 'triplefreeze';
 
 export interface PowerUpSpawn {
   id: string;
@@ -63,7 +111,15 @@ export interface PowerUpSpawn {
   position: THREE.Vector3;
 }
 
-export type AlienKind = 'wakeup' | 'chaser' | 'patrol' | 'drone' | 'cave-patrol';
+export type AlienKind =
+  | 'wakeup'
+  | 'chaser'
+  | 'patrol'
+  | 'drone'
+  | 'cave-patrol'
+  | 'jelly'
+  | 'turret'
+  | 'meteor-drone';
 
 export interface AlienSpawnSpec {
   id: string;
@@ -79,6 +135,10 @@ export interface AlienSpawnSpec {
   hoverHeight?: number;
   /** Optional X offset for swooping drones */
   swoopOffsetX?: number;
+  /** Optional bounce peak height for Bouncy Jelly Aliens */
+  bounceHeight?: number;
+  /** Optional fire / drop cadence in seconds for Turrets & Meteor Drones */
+  fireInterval?: number;
 }
 
 export interface ZoneDefinition {
@@ -115,6 +175,8 @@ export interface BuiltLevel {
   goalPosition: THREE.Vector3;
   goalRadius: number;
   goalLabel?: string;
+  /** Solid physical neon end-of-level barrier Z limit (player/rover cannot pass z < finishBarrierZ) */
+  finishBarrierZ: number;
   totalLength: number;
   zones: ZoneDefinition[];
   surfaces: PlatformSurface[];
@@ -122,17 +184,21 @@ export interface BuiltLevel {
   laserGates: LaserGateRuntime[];
   movingWalls?: MovingWallRuntime[];
   rechargePads?: RechargePadRuntime[];
+  bouncePads?: BouncePadRuntime[];
+  warpPortals?: WarpPortalRuntime[];
+  breakableBarricades?: BreakableBarricadeRuntime[];
   checkpoints: CheckpointRuntime[];
   checkpointMarkerFractions?: number[];
   starSpawns: StarSpawn[];
+  coinSpawns: CoinSpawn[];
   powerUpSpawns: PowerUpSpawn[];
   alienSpawns: AlienSpawnSpec[];
-  /** Optional curved track centerline X(z) for Rover Ridge / Mothership Bridge */
+  /** Optional curved track centerline X(z) for Rover courses */
   trackCenterXAtZ?: (z: number) => number;
   trackHalfWidthAtZ: (z: number) => number;
   getApproxFloorY: (z: number) => number;
   getCraterKillY?: (z: number) => number;
-  /** Level 4 Hangar transition trigger */
+  /** Mid-level Rover Hangar transition trigger (Levels 4, 5, 7) */
   roverHangarZ?: number;
   roverHangarSpawn?: THREE.Vector3;
   parkedRoverMesh?: THREE.Object3D;

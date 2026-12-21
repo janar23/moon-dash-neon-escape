@@ -1,8 +1,37 @@
-export type LevelNumber = 1 | 2 | 3 | 4;
+export type LevelNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+export const ALL_LEVEL_NUMBERS: readonly LevelNumber[] = [1, 2, 3, 4, 5, 6, 7] as const;
+export const MAX_LEVEL_NUMBER: LevelNumber = 7;
 
 export type MedalTier = 'none' | 'bronze' | 'silver' | 'gold';
 
-export type VisorColorId = 'cyan' | 'lime' | 'gold' | 'magenta' | 'aurora';
+export type VisorColorId =
+  | 'cyan'
+  | 'lime'
+  | 'gold'
+  | 'magenta'
+  | 'aurora'
+  | 'nebula'
+  | 'plasma'
+  | 'starlight';
+
+export type UpgradeId = 'armor' | 'jetpackFuel' | 'speed';
+
+export interface UpgradeState {
+  armor: number; // 0..5
+  jetpackFuel: number; // 0..5
+  speed: number; // 0..5
+}
+
+export interface UpgradeDef {
+  id: UpgradeId;
+  name: string;
+  icon: string;
+  maxLevel: number;
+  costs: readonly number[];
+  shortDesc: string;
+  statPreview: (level: number) => string;
+}
 
 export interface MedalThresholds {
   gold: number;
@@ -45,6 +74,8 @@ export interface GameProgressState {
   selectedLevelNumber: LevelNumber;
   selectedVisorId: VisorColorId;
   bossTrophyEarned: boolean;
+  coins: number;
+  upgrades: UpgradeState;
   levels: Record<LevelNumber, LevelProgressRecord>;
 }
 
@@ -57,10 +88,67 @@ export interface LevelWinSummary {
   newlyUnlockedVisors: VisorColorDef[];
   bossTrophyAwardedNow: boolean;
   totalStars: number;
+  bonusCoinsAwarded: number;
+  firstClearBonus: number;
+  medalCoinBonus: number;
 }
 
 const PROGRESS_STORAGE_KEY = 'moon_dash_progress_v2';
 const LEGACY_LVL1_KEY = 'moon_dash_lvl1_best_v1';
+
+export const UPGRADE_DEFS: readonly UpgradeDef[] = [
+  {
+    id: 'armor',
+    name: 'Armor Plating',
+    icon: '🛡️',
+    maxLevel: 5,
+    costs: [30, 60, 100, 150, 220],
+    shortDesc: 'Rechargeable armor hits at run start & every checkpoint!',
+    statPreview: (lv: number) => (lv === 0 ? '0 Armor Hits' : `${lv} Armor Hit${lv > 1 ? 's' : ''}`),
+  },
+  {
+    id: 'jetpackFuel',
+    name: 'Jetpack Fuel',
+    icon: '🚀',
+    maxLevel: 5,
+    costs: [30, 60, 100, 150, 220],
+    shortDesc: '+20% fuel tank & +15% faster recharge per level!',
+    statPreview: (lv: number) => `+${lv * 20}% Tank · +${lv * 15}% Recharge`,
+  },
+  {
+    id: 'speed',
+    name: 'Turbo Thrusters',
+    icon: '⚡',
+    maxLevel: 5,
+    costs: [30, 60, 100, 150, 220],
+    shortDesc: '+7% on-foot sprint & +7% Moon Rover top speed/drift boost!',
+    statPreview: (lv: number) => `+${lv * 7}% Foot & Rover Speed`,
+  },
+] as const;
+
+export function getUpgradeDef(id: UpgradeId): UpgradeDef {
+  return UPGRADE_DEFS.find((u) => u.id === id) ?? UPGRADE_DEFS[0];
+}
+
+export function getUpgradeCost(id: UpgradeId, currentLevel: number): number | null {
+  const def = getUpgradeDef(id);
+  if (currentLevel >= def.maxLevel) return null;
+  return def.costs[currentLevel] ?? null;
+}
+
+export function getUpgradeModifiers(upgrades: UpgradeState): {
+  armorCharges: number;
+  jetpackCapacityMult: number;
+  jetpackRegenMult: number;
+  speedMult: number;
+} {
+  return {
+    armorCharges: Math.max(0, Math.min(5, upgrades.armor)),
+    jetpackCapacityMult: 1 + Math.max(0, Math.min(5, upgrades.jetpackFuel)) * 0.2,
+    jetpackRegenMult: 1 + Math.max(0, Math.min(5, upgrades.jetpackFuel)) * 0.15,
+    speedMult: 1 + Math.max(0, Math.min(5, upgrades.speed)) * 0.07,
+  };
+}
 
 export const LEVEL_METADATA: readonly LevelMeta[] = [
   {
@@ -102,6 +190,36 @@ export const LEVEL_METADATA: readonly LevelMeta[] = [
     modeLabel: 'BOSS FINALE',
     totalStars: 20,
     medals: { gold: 66, silver: 96, bronze: 138 },
+  },
+  {
+    levelNumber: 5,
+    id: 'level-5',
+    title: 'Bouncy Bubble Speedway',
+    subtitle: 'Spring bounce pads, Bouncy Jelly Aliens & mid-level Drift Moon Rover bubble canyon!',
+    icon: '🫧',
+    modeLabel: 'BUBBLE + ROVER',
+    totalStars: 20,
+    medals: { gold: 58, silver: 84, bronze: 120 },
+  },
+  {
+    levelNumber: 6,
+    id: 'level-6',
+    title: 'Meteor Storm Highway',
+    subtitle: 'Pure high-speed Rover race! Split lanes, smashable barricades & Meteor Drones!',
+    icon: '☄️',
+    modeLabel: 'ROVER RACE',
+    totalStars: 20,
+    medals: { gold: 48, silver: 72, bronze: 105 },
+  },
+  {
+    levelNumber: 7,
+    id: 'level-7',
+    title: 'Warp Maze & Rover Gauntlet',
+    subtitle: 'Color-coded Warp Portals, Laser Turrets, Invisibility Cloak & Rover Exit Bridge!',
+    icon: '🌀',
+    modeLabel: 'WARP + ROVER',
+    totalStars: 20,
+    medals: { gold: 66, silver: 96, bronze: 136 },
   },
 ] as const;
 
@@ -157,6 +275,37 @@ export const VISOR_COLORS: readonly VisorColorDef[] = [
     swatchCss: 'linear-gradient(135deg, #2cf4ff, #66ff44, #ffcf33, #ff3de8)',
     isAurora: true,
   },
+  {
+    id: 'nebula',
+    name: 'Nebula Violet',
+    starsRequired: 85,
+    primary: '#b366ff',
+    accent: '#e2b8ff',
+    glowRgba: 'rgba(179, 102, 255, 0.28)',
+    borderRgba: 'rgba(179, 102, 255, 0.55)',
+    swatchCss: 'linear-gradient(135deg, #7c3aff, #e066ff)',
+  },
+  {
+    id: 'plasma',
+    name: 'Plasma Sunset',
+    starsRequired: 105,
+    primary: '#ff6b3d',
+    accent: '#ffcf5c',
+    glowRgba: 'rgba(255, 107, 61, 0.28)',
+    borderRgba: 'rgba(255, 130, 72, 0.55)',
+    swatchCss: 'linear-gradient(135deg, #ff416c, #ff8f26, #ffe066)',
+  },
+  {
+    id: 'starlight',
+    name: 'Hyper Starlight',
+    starsRequired: 125,
+    primary: '#99f7ff',
+    accent: '#ffe88a',
+    glowRgba: 'rgba(180, 245, 255, 0.34)',
+    borderRgba: 'rgba(255, 236, 150, 0.62)',
+    swatchCss: 'linear-gradient(135deg, #ffffff, #56f4ff, #ff70f0, #ffe055)',
+    isAurora: true,
+  },
 ] as const;
 
 const MEDAL_RANK: Record<MedalTier, number> = {
@@ -165,6 +314,10 @@ const MEDAL_RANK: Record<MedalTier, number> = {
   silver: 2,
   gold: 3,
 };
+
+function isValidLevelNumber(val: unknown): val is LevelNumber {
+  return typeof val === 'number' && Number.isInteger(val) && val >= 1 && val <= MAX_LEVEL_NUMBER;
+}
 
 export function getLevelMeta(levelNumber: LevelNumber): LevelMeta {
   return LEVEL_METADATA[levelNumber - 1];
@@ -228,22 +381,30 @@ function createDefaultProgress(): GameProgressState {
     selectedLevelNumber: 1,
     selectedVisorId: 'cyan',
     bossTrophyEarned: false,
+    coins: 0,
+    upgrades: {
+      armor: 0,
+      jetpackFuel: 0,
+      speed: 0,
+    },
     levels: {
       1: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
       2: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
       3: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
       4: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
+      5: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
+      6: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
+      7: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
     },
   };
 }
 
 export function getTotalStars(state: GameProgressState): number {
-  return (
-    state.levels[1].bestStars +
-    state.levels[2].bestStars +
-    state.levels[3].bestStars +
-    state.levels[4].bestStars
-  );
+  let sum = 0;
+  for (const num of ALL_LEVEL_NUMBERS) {
+    sum += state.levels[num]?.bestStars ?? 0;
+  }
+  return sum;
 }
 
 export function getMaxPossibleStars(): number {
@@ -255,28 +416,35 @@ export function isVisorUnlocked(visorId: VisorColorId, totalStars: number): bool
   return totalStars >= def.starsRequired;
 }
 
+function clampUpgradeLevel(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 0;
+  return Math.max(0, Math.min(5, Math.floor(v)));
+}
+
 export function loadProgress(): GameProgressState {
   const base = createDefaultProgress();
   try {
     const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<GameProgressState>;
-      const highest = parsed.highestUnlockedLevel;
-      if (highest === 1 || highest === 2 || highest === 3 || highest === 4) {
-        base.highestUnlockedLevel = highest;
-      }
-      const selected = parsed.selectedLevelNumber;
-      if (
-        (selected === 1 || selected === 2 || selected === 3 || selected === 4) &&
-        selected <= base.highestUnlockedLevel
-      ) {
-        base.selectedLevelNumber = selected;
+      if (isValidLevelNumber(parsed.highestUnlockedLevel)) {
+        base.highestUnlockedLevel = parsed.highestUnlockedLevel;
       }
       if (parsed.bossTrophyEarned === true) {
         base.bossTrophyEarned = true;
       }
+      if (typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) && parsed.coins >= 0) {
+        base.coins = Math.floor(parsed.coins);
+      }
+      if (parsed.upgrades && typeof parsed.upgrades === 'object') {
+        base.upgrades = {
+          armor: clampUpgradeLevel((parsed.upgrades as Partial<UpgradeState>).armor),
+          jetpackFuel: clampUpgradeLevel((parsed.upgrades as Partial<UpgradeState>).jetpackFuel),
+          speed: clampUpgradeLevel((parsed.upgrades as Partial<UpgradeState>).speed),
+        };
+      }
       if (parsed.levels) {
-        for (const num of [1, 2, 3, 4] as LevelNumber[]) {
+        for (const num of ALL_LEVEL_NUMBERS) {
           const rec = parsed.levels[num];
           if (!rec) continue;
           base.levels[num] = {
@@ -298,6 +466,16 @@ export function loadProgress(): GameProgressState {
                 : 'none',
           };
         }
+      }
+      // Backwards compatibility: if a returning player already beat Level 4, unlock Level 5 automatically!
+      if (base.levels[4].completed && base.highestUnlockedLevel < 5) {
+        base.highestUnlockedLevel = 5;
+      }
+      if (
+        isValidLevelNumber(parsed.selectedLevelNumber) &&
+        parsed.selectedLevelNumber <= base.highestUnlockedLevel
+      ) {
+        base.selectedLevelNumber = parsed.selectedLevelNumber;
       }
       const totalStars = getTotalStars(base);
       if (
@@ -336,6 +514,35 @@ export function saveProgress(state: GameProgressState): void {
   }
 }
 
+export function addCoinsInProgress(amount: number): GameProgressState {
+  const state = loadProgress();
+  if (amount > 0 && Number.isFinite(amount)) {
+    state.coins += Math.floor(amount);
+    saveProgress(state);
+  }
+  return state;
+}
+
+export function purchaseUpgradeInProgress(
+  upgradeId: UpgradeId,
+): { success: boolean; progress: GameProgressState; newLevel: number; costPaid: number } {
+  const state = loadProgress();
+  const currentLv = state.upgrades[upgradeId];
+  const cost = getUpgradeCost(upgradeId, currentLv);
+  if (cost === null || state.coins < cost) {
+    return { success: false, progress: state, newLevel: currentLv, costPaid: 0 };
+  }
+  state.coins -= cost;
+  state.upgrades[upgradeId] = currentLv + 1;
+  saveProgress(state);
+  return {
+    success: true,
+    progress: state,
+    newLevel: state.upgrades[upgradeId],
+    costPaid: cost,
+  };
+}
+
 export function selectLevelInProgress(levelNumber: LevelNumber): GameProgressState {
   const state = loadProgress();
   if (levelNumber <= state.highestUnlockedLevel) {
@@ -364,6 +571,7 @@ export function recordLevelWin(
   const prevStarsTotal = getTotalStars(state);
   const rec = state.levels[levelNumber];
 
+  const wasFirstClear = !rec.completed;
   const isNewBestTime = rec.bestTime === null || timeSec < rec.bestTime;
   const medal = computeMedal(levelNumber, timeSec);
   const medalUpgraded = MEDAL_RANK[medal] > MEDAL_RANK[rec.bestMedal];
@@ -377,8 +585,15 @@ export function recordLevelWin(
     rec.bestMedal = medal;
   }
 
+  // Generous completion & medal coin bonuses!
+  const medalCoinBonus =
+    medal === 'gold' ? 40 : medal === 'silver' ? 25 : medal === 'bronze' ? 15 : 10;
+  const firstClearBonus = wasFirstClear ? 25 : 0;
+  const bonusCoinsAwarded = medalCoinBonus + firstClearBonus;
+  state.coins += bonusCoinsAwarded;
+
   let newlyUnlockedLevel: LevelNumber | null = null;
-  if (levelNumber < 4) {
+  if (levelNumber < MAX_LEVEL_NUMBER) {
     const nextLevel = (levelNumber + 1) as LevelNumber;
     if (nextLevel > state.highestUnlockedLevel) {
       state.highestUnlockedLevel = nextLevel;
@@ -408,6 +623,9 @@ export function recordLevelWin(
     newlyUnlockedVisors,
     bossTrophyAwardedNow,
     totalStars: nextStarsTotal,
+    bonusCoinsAwarded,
+    firstClearBonus,
+    medalCoinBonus,
   };
 }
 

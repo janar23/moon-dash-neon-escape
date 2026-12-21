@@ -27,6 +27,7 @@ export interface PlayerUpdateEvents {
   jetpackActive: boolean;
   launchedOnPad: boolean;
   fellInCrater: boolean;
+  hitFinishBarrier: boolean;
 }
 
 /**
@@ -49,10 +50,17 @@ export class PlayerController {
 
   // Power-ups & abilities
   public hasShield = false;
+  public armorCharges = 0;
+  public maxArmorCharges = 0;
   public invulnTimer = 0;
   public speedBoostTimer = 0;
   public manualBoostCooldown = 0;
   public freezeCooldown = 0;
+
+  // Shop upgrade multipliers (set by MoonDashGame from progress.upgrades)
+  public speedMult = 1.0;
+  public jetpackCapacityMult = 1.0;
+  public jetpackRegenMult = 1.0;
 
   // Responsive jump feel
   private coyoteTimer = 0;
@@ -71,6 +79,24 @@ export class PlayerController {
   private readonly jetpackAccel = 22.8;
   private readonly maxJetpackUpVel = 8.4;
 
+  public applyUpgrades(
+    armorLevel: number,
+    jetpackCapacityMult: number,
+    jetpackRegenMult: number,
+    speedMult: number,
+    refillArmor = false,
+  ): void {
+    this.maxArmorCharges = Math.max(0, armorLevel);
+    this.jetpackCapacityMult = Math.max(1, jetpackCapacityMult);
+    this.jetpackRegenMult = Math.max(1, jetpackRegenMult);
+    this.speedMult = Math.max(1, speedMult);
+    if (refillArmor) {
+      this.armorCharges = this.maxArmorCharges;
+    } else {
+      this.armorCharges = Math.min(this.maxArmorCharges, this.armorCharges);
+    }
+  }
+
   public resetTo(spawn: THREE.Vector3, keepPowerups = false): void {
     this.position.copy(spawn);
     this.velocity.set(0, 0, 0);
@@ -83,6 +109,7 @@ export class PlayerController {
     this.jumpBufferTimer = 0;
     this.jetpackDelayTimer = 0;
     this.invulnTimer = 1.25;
+    this.armorCharges = this.maxArmorCharges;
     if (!keepPowerups) {
       this.hasShield = false;
       this.speedBoostTimer = 0;
@@ -130,12 +157,14 @@ export class PlayerController {
     time: number,
     trackCenterXAtZ: (z: number) => number = () => 0,
     getCraterKillY?: (z: number) => number,
+    finishBarrierZ = -Infinity,
   ): PlayerUpdateEvents {
     const events: PlayerUpdateEvents = {
       jumped: false,
       jetpackActive: false,
       launchedOnPad: false,
       fellInCrater: false,
+      hitFinishBarrier: false,
     };
 
     // Update look angles
@@ -163,11 +192,12 @@ export class PlayerController {
     const currentSupport = this.findSupportSurface(this.position.x, this.position.z, this.position.y, surfaces);
     const onTurbo = this.grounded && Boolean(currentSupport?.surface.isTurbo);
 
-    const targetSpeed = onTurbo
-      ? this.turboStripSpeed
-      : this.speedBoostTimer > 0
-        ? this.boostSpeed
-        : this.baseSpeed;
+    const targetSpeed =
+      (onTurbo
+        ? this.turboStripSpeed
+        : this.speedBoostTimer > 0
+          ? this.boostSpeed
+          : this.baseSpeed) * this.speedMult;
 
     // World-space movement direction relative to yaw (yaw = 0 faces -Z)
     const forwardX = -Math.sin(this.yaw);
@@ -201,7 +231,7 @@ export class PlayerController {
           this.maxJetpackUpVel,
           this.velocity.y + this.jetpackAccel * dt,
         );
-        this.jetpackFuel = Math.max(0, this.jetpackFuel - dt * 0.44);
+        this.jetpackFuel = Math.max(0, this.jetpackFuel - (dt * 0.44) / this.jetpackCapacityMult);
         this.fuelRegenDelay = 0.32;
         this.jetpackActive = true;
         events.jetpackActive = true;
@@ -211,9 +241,9 @@ export class PlayerController {
     // Recharge jetpack fuel fast when grounded, slow trickle in air after brief pause
     if (!this.jetpackActive) {
       if (this.grounded) {
-        this.jetpackFuel = Math.min(1, this.jetpackFuel + dt * 0.68);
+        this.jetpackFuel = Math.min(1, this.jetpackFuel + dt * 0.68 * this.jetpackRegenMult);
       } else if (this.fuelRegenDelay <= 0) {
-        this.jetpackFuel = Math.min(1, this.jetpackFuel + dt * 0.1);
+        this.jetpackFuel = Math.min(1, this.jetpackFuel + dt * 0.1 * this.jetpackRegenMult);
       }
     }
 
@@ -241,6 +271,15 @@ export class PlayerController {
     if (this.position.z > 8.5) {
       this.position.z = 8.5;
       if (this.velocity.z > 0) this.velocity.z = 0;
+    }
+
+    // Solid End-of-Level Barrier clamp (player can NEVER zoom off past the finish!)
+    if (Number.isFinite(finishBarrierZ) && this.position.z < finishBarrierZ + this.radius) {
+      this.position.z = finishBarrierZ + this.radius;
+      if (this.velocity.z < 0) {
+        this.velocity.z = Math.max(0, -this.velocity.z * 0.25);
+        events.hitFinishBarrier = true;
+      }
     }
 
     // Rock obstacle push-out or jump-over landing

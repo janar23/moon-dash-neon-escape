@@ -8,6 +8,7 @@ export interface RoverUpdateEvents {
   driftBoostPopped: boolean;
   drifting: boolean;
   fellInFissure: boolean;
+  hitFinishBarrier: boolean;
 }
 
 /**
@@ -46,10 +47,13 @@ export class RoverController {
 
   // Shared ability & power-up state (mirrors PlayerController for clean game.ts integration)
   public hasShield = false;
+  public armorCharges = 0;
+  public maxArmorCharges = 0;
   public invulnTimer = 0;
   public speedBoostTimer = 0;
   public manualBoostCooldown = 0;
   public freezeCooldown = 0;
+  public speedMult = 1.0;
 
   private coyoteTimer = 0;
   private jumpBufferTimer = 0;
@@ -79,6 +83,16 @@ export class RoverController {
     return this.forwardSpeed < -0.6;
   }
 
+  public applyUpgrades(armorLevel: number, speedMult: number, refillArmor = false): void {
+    this.maxArmorCharges = Math.max(0, armorLevel);
+    this.speedMult = Math.max(1, speedMult);
+    if (refillArmor) {
+      this.armorCharges = this.maxArmorCharges;
+    } else {
+      this.armorCharges = Math.min(this.maxArmorCharges, this.armorCharges);
+    }
+  }
+
   public resetTo(spawn: THREE.Vector3, initialHeadingYaw = 0, keepPowerups = false): void {
     this.position.copy(spawn);
     this.velocity.set(0, 0, 0);
@@ -96,6 +110,7 @@ export class RoverController {
     this.jumpBufferTimer = 0;
     this.invulnTimer = 1.35;
     this.wasOnTurbo = false;
+    this.armorCharges = this.maxArmorCharges;
     if (!keepPowerups) {
       this.hasShield = false;
       this.speedBoostTimer = 0;
@@ -112,13 +127,13 @@ export class RoverController {
     if (isPickup) {
       this.speedBoostTimer = Math.max(this.speedBoostTimer, duration);
       this.manualBoostCooldown = 0;
-      this.forwardSpeed = Math.max(this.forwardSpeed, this.maxForwardSpeed + 8);
+      this.forwardSpeed = Math.max(this.forwardSpeed, (this.maxForwardSpeed + 8) * this.speedMult);
       return true;
     }
     if (this.manualBoostCooldown <= 0) {
       this.speedBoostTimer = Math.max(this.speedBoostTimer, duration);
       this.manualBoostCooldown = 5.5;
-      this.forwardSpeed = Math.max(this.forwardSpeed, this.maxForwardSpeed + 7);
+      this.forwardSpeed = Math.max(this.forwardSpeed, (this.maxForwardSpeed + 7) * this.speedMult);
       return true;
     }
     return false;
@@ -145,6 +160,7 @@ export class RoverController {
     trackHalfWidthAtZ: (z: number) => number,
     getCraterKillY: (z: number) => number,
     time: number,
+    finishBarrierZ = -Infinity,
   ): RoverUpdateEvents {
     const events: RoverUpdateEvents = {
       jumped: false,
@@ -153,6 +169,7 @@ export class RoverController {
       driftBoostPopped: false,
       drifting: false,
       fellInFissure: false,
+      hitFinishBarrier: false,
     };
 
     // Tick timers
@@ -186,19 +203,22 @@ export class RoverController {
       surfaces,
     );
     const onTurbo = this.grounded && Boolean(curSupport?.surface.isTurbo);
+    const scaledMaxForward = this.maxForwardSpeed * this.speedMult;
+    const scaledBoostTop = this.boostTopSpeed * this.speedMult;
+
     if (onTurbo && !this.wasOnTurbo && time - this.lastTurboTime > 0.45) {
       this.lastTurboTime = time;
       this.speedBoostTimer = Math.max(this.speedBoostTimer, 1.55);
-      this.forwardSpeed = Math.max(this.forwardSpeed, this.boostTopSpeed - 2);
+      this.forwardSpeed = Math.max(this.forwardSpeed, scaledBoostTop - 2);
       events.hitTurboPad = true;
     }
     this.wasOnTurbo = onTurbo;
 
     // Acceleration / Braking / Manual Reverse
-    const topForward = this.speedBoostTimer > 0 ? this.boostTopSpeed : this.maxForwardSpeed;
+    const topForward = this.speedBoostTimer > 0 ? scaledBoostTop : scaledMaxForward;
     if (throttleInput > 0.05) {
       const boostAccel = this.speedBoostTimer > 0 ? 1.45 : 1.0;
-      this.forwardSpeed += throttleInput * this.forwardAccel * boostAccel * dt;
+      this.forwardSpeed += throttleInput * this.forwardAccel * this.speedMult * boostAccel * dt;
       if (this.forwardSpeed > topForward) {
         this.forwardSpeed = THREE.MathUtils.lerp(this.forwardSpeed, topForward, Math.min(1, dt * 5));
       }
@@ -234,9 +254,12 @@ export class RoverController {
     } else if (this.isDrifting) {
       // Release drift -> pop Mini-Turbo Boost if charged >= 35%!
       if (this.driftCharge >= 0.35) {
-        const bonusDur = 1.15 + this.driftCharge * 1.1;
+        const bonusDur = (1.15 + this.driftCharge * 1.1) * (1 + (this.speedMult - 1) * 0.6);
         this.speedBoostTimer = Math.max(this.speedBoostTimer, bonusDur);
-        this.forwardSpeed = Math.min(this.boostTopSpeed, Math.max(this.forwardSpeed + 8.5, 34));
+        this.forwardSpeed = Math.min(
+          scaledBoostTop,
+          Math.max(this.forwardSpeed + 8.5 * this.speedMult, 34 * this.speedMult),
+        );
         events.driftBoostPopped = true;
       }
       this.isDrifting = false;
@@ -312,6 +335,18 @@ export class RoverController {
       this.position.z = 9.5;
       if (this.velocity.z > 0) this.velocity.z = 0;
       if (this.forwardSpeed < 0) this.forwardSpeed = 0;
+    }
+
+    // Solid End-of-Level Barrier clamp (Rover can NEVER zoom past the finish pad even at full turbo!)
+    if (Number.isFinite(finishBarrierZ) && this.position.z < finishBarrierZ + this.radius) {
+      this.position.z = finishBarrierZ + this.radius;
+      if (this.velocity.z < 0) {
+        this.velocity.z = 0;
+      }
+      if (this.forwardSpeed > 0) {
+        this.forwardSpeed = 0;
+        events.hitFinishBarrier = true;
+      }
     }
 
     // Smooth rock obstacle push-out

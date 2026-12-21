@@ -393,4 +393,89 @@ export class SfxEngine {
       );
     });
   }
+
+  // === Batch 1 New Procedural SFX (Coins, Shop, Armor, 4 Power-Ups, 3 Enemies, Portals, Barricades) ===
+
+  public playCoinSparkle(): void {
+    this.playTone(987.77, 1318.51, 0.09, 'sine', 0.2, 0);
+    this.playTone(1318.51, 1975.53, 0.13, 'triangle', 0.18, 0.055);
+  }
+
+  public playShopPurchase(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, idx) => {
+      this.playTone(f, f * 1.015, 0.16, 'triangle', 0.22, idx * 0.065);
+    });
+  }
+
+  public playArmorHit(): void {
+    this.playTone(720, 280, 0.14, 'square', 0.2, 0);
+    this.playTone(1480, 920, 0.18, 'triangle', 0.22, 0.02);
+  }
+
+  public playBouncePadBoing(): void {
+    this.playTone(170, 680, 0.22, 'sine', 0.28, 0);
+    this.playTone(340, 1040, 0.2, 'triangle', 0.2, 0.05);
+  }
+
+  public playWarpWhoosh(): void {
+    this.playTone(220, 1480, 0.24, 'sine', 0.22, 0);
+    this.playTone(1120, 340, 0.28, 'triangle', 0.2, 0.08);
+    this.playTone(660, 1760, 0.22, 'sine', 0.18, 0.14);
+  }
+
+  public playMagnetPulse(): void {
+    this.playTone(320, 760, 0.18, 'sine', 0.22, 0);
+    this.playTone(540, 1180, 0.22, 'triangle', 0.2, 0.09);
+  }
+
+  public playTimeSlowStart(): void {
+    this.playTone(680, 135, 0.42, 'sawtooth', 0.18, 0);
+    this.playTone(460, 95, 0.45, 'sine', 0.24, 0.04);
+  }
+
+  public playTimeSlowEnd(): void {
+    this.playTone(150, 660, 0.3, 'sine', 0.2, 0);
+    this.playTone(260, 880, 0.24, 'triangle', 0.16, 0.05);
+  }
+
+  public playCloakShimmer(): void {
+    this.playTone(740, 1240, 0.24, 'sine', 0.18, 0);
+    this.playTone(1100, 1620, 0.26, 'sine', 0.16, 0.08);
+    this.playTone(880, 1480, 0.22, 'triangle', 0.14, 0.15);
+  }
+
+  public playTripleFreezeWave(): void {
+    this.playTone(1650, 320, 0.24, 'sawtooth', 0.24, 0);
+    this.playTone(1240, 2120, 0.2, 'triangle', 0.22, 0.03);
+    this.playTone(820, 1760, 0.28, 'sine', 0.22, 0.08);
+  }
+
+  public playTurretCharge(): void {
+    this.playTone(340, 880, 0.18, 'sawtooth', 0.1, 0);
+  }
+
+  public playTurretFire(): void {
+    this.playTone(1180, 240, 0.15, 'sawtooth', 0.18, 0);
+    this.playTone(860, 190, 0.12, 'square', 0.12, 0.02);
+  }
+
+  public playMeteorWhistle(): void {
+    this.playTone(980, 340, 0.34, 'sine', 0.12, 0);
+  }
+
+  public playMeteorImpact(): void {
+    this.playTone(145, 36, 0.36, 'sawtooth', 0.28, 0);
+    this.playTone(280, 62, 0.28, 'square', 0.14, 0.02);
+  }
+
+  public playBarricadeSmash(): void {
+    this.playTone(220, 75, 0.2, 'sawtooth', 0.24, 0);
+    this.playTone(540, 1180, 0.18, 'triangle', 0.22, 0.05);
+  }
+
+  public playBarrierBump(): void {
+    this.playTone(440, 620, 0.14, 'sine', 0.2, 0);
+    this.playTone(620, 440, 0.14, 'triangle', 0.16, 0.07);
+  }
 }
