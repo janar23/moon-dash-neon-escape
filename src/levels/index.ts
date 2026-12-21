@@ -7,6 +7,9 @@ import { buildLevel4 } from './level4';
 import { buildLevel5 } from './level5';
 import { buildLevel6 } from './level6';
 import { buildLevel7 } from './level7';
+import { buildLevel8 } from './level8';
+import { buildLevel9 } from './level9';
+import { buildLevel10 } from './level10';
 import type { BuiltLevel } from './types';
 
 /**
@@ -41,7 +44,7 @@ export function disposeLevelObjectTree(root: THREE.Object3D): void {
 }
 
 /**
- * Multi-level registry (Levels 1–7).
+ * Multi-level registry (Levels 1–10).
  */
 export function buildLevelByNumber(levelNumber: LevelNumber): BuiltLevel {
   switch (levelNumber) {
@@ -59,6 +62,12 @@ export function buildLevelByNumber(levelNumber: LevelNumber): BuiltLevel {
       return buildLevel6();
     case 7:
       return buildLevel7();
+    case 8:
+      return buildLevel8();
+    case 9:
+      return buildLevel9();
+    case 10:
+      return buildLevel10();
     default:
       return buildLevel1();
   }
