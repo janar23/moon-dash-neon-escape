@@ -430,7 +430,7 @@ export class HowToPlayModal {
   private readonly closeXBtn: HTMLButtonElement;
 
   private readonly callbacks: HowToPlayCallbacks;
-  private readonly totalPages = 7;
+  private readonly totalPages = 8;
 
   private isOpenState = false;
   private pageIndex = 0;
@@ -578,20 +578,20 @@ export class HowToPlayModal {
           <div class="guide-page-hero">
             <span class="guide-hero-icon">🛸</span>
             <div>
-              <h3 class="guide-page-heading">1. 7-Level Neon Campaign &amp; Coin Shop</h3>
+              <h3 class="guide-page-heading">1. 10-Level Neon Campaign &amp; Coin Shop</h3>
               <p class="guide-page-lead">
-                Unlock all <strong>7 glow-in-the-dark lunar levels</strong> in order, chase <strong>🥇 Gold / 🥈 Silver / 🥉 Bronze</strong> Speed Medals, and collect <strong>🪙 Gold Coins</strong> to upgrade your gear!
+                Unlock all <strong>10 glow-in-the-dark lunar levels</strong> in order, chase <strong>🥇 Gold / 🥈 Silver / 🥉 Bronze</strong> Speed Medals, and earn the <strong>👑 Super Galaxy Trophy</strong>!
               </p>
             </div>
           </div>
           <div class="guide-zone-strip">
             <div class="guide-zone-pill"><span>1–4</span> Crater · Rover · Caves · Boss</div>
-            <div class="guide-zone-pill"><span>5</span> Bubble Speedway 🫧</div>
-            <div class="guide-zone-pill"><span>6</span> Meteor Highway ☄️</div>
-            <div class="guide-zone-pill goal"><span>7</span> Warp Gauntlet 🌀</div>
+            <div class="guide-zone-pill"><span>5–7</span> Bubble · Meteor · Warp</div>
+            <div class="guide-zone-pill"><span>8–9</span> Lava Core · Sky-Bridge GP</div>
+            <div class="guide-zone-pill goal"><span>10</span> Galaxy Emperor Finale 👑</div>
           </div>
           <div class="guide-tip-box">
-            <strong>🛒 Coin Upgrade Shop &amp; 🎨 Visors:</strong> Spend Gold Coins on <strong>Armor Plating</strong>, <strong>Jetpack Fuel</strong>, and <strong>Turbo Speed</strong> (Lv 0–5), and collect <strong>Moon Stars ★</strong> to unlock 8 glowing Visor Colors!
+            <strong>🛒 Coin Upgrade Shop &amp; 🎨 11 Visors:</strong> Spend Gold Coins on <strong>Armor Plating</strong>, <strong>Jetpack Fuel</strong>, and <strong>Turbo Speed</strong> (Lv 0–5), and collect <strong>200 Moon Stars ★</strong> to unlock 11 glowing Visor Colors!
           </div>
         </div>
       `;
@@ -689,7 +689,7 @@ export class HowToPlayModal {
           <div class="guide-page-hero">
             <span class="guide-hero-icon">🚙</span>
             <div>
-              <h3 class="guide-page-heading">3. Moon Rover Drift Driving (Levels 2 &amp; 4)</h3>
+              <h3 class="guide-page-heading">3. Moon Rover Drift Driving (Levels 2 &amp; 4–10)</h3>
               <p class="guide-page-lead">
                 Power-slide around glowing canyon corners, soar off jump ramps, and blast chasing alien drones!
               </p>
@@ -757,9 +757,9 @@ export class HowToPlayModal {
           <div class="guide-page-hero">
             <span class="guide-hero-icon">💎</span>
             <div>
-              <h3 class="guide-page-heading">5. Crystal Caves, Power-Ups &amp; Visor Colors</h3>
+              <h3 class="guide-page-heading">5. Crystal Caves, Power-Ups &amp; 11 Visor Colors</h3>
               <p class="guide-page-lead">
-                Master stealth cover, vertical climbs, and glowing neon pickups across all 4 levels!
+                Master stealth cover, vertical climbs, and glowing neon pickups across all 10 levels!
               </p>
             </div>
           </div>
@@ -778,7 +778,7 @@ export class HowToPlayModal {
             </div>
             <div class="guide-pu-card">
               <div class="guide-pu-icon">🎨</div>
-              <div><strong>Unlockable Visors</strong> — Collect Stars across levels to unlock 5 neon visor tints in the <strong>VISORS</strong> picker!</div>
+              <div><strong>Unlockable Visors</strong> — Collect Stars across all 10 levels to unlock 11 neon visor tints (up to Emperor Rainbow!) in the <strong>VISORS</strong> picker!</div>
             </div>
           </div>
         </div>
@@ -822,12 +822,50 @@ export class HowToPlayModal {
       `;
     }
 
+    if (page === 6) {
+      const freezeHint = this.mode === 'tablet' ? 'tap <strong>❄ FREEZE</strong>' : '<strong>Click / F</strong>';
+      return `
+        <div class="guide-page">
+          <div class="guide-page-hero">
+            <span class="guide-hero-icon">👑</span>
+            <div>
+              <h3 class="guide-page-heading">7. Conveyors, Flickering Sky-Steps &amp; Emperor Finale</h3>
+              <p class="guide-page-lead">
+                Levels 8–10 unleash the ultimate moon adventure leading to the <strong>Golden Escape Rocket</strong> &amp; <strong>👑 Super Galaxy Trophy</strong>!
+              </p>
+            </div>
+          </div>
+          <div class="guide-powerups-grid">
+            <div class="guide-pu-card">
+              <div class="guide-pu-icon">🌋</div>
+              <div><strong>Conveyor Belts &amp; Plasma Pools (L8)</strong> — Ride green turbo belts forward, jump amber hazard belts &amp; pulsing plasma pools!</div>
+            </div>
+            <div class="guide-pu-card">
+              <div class="guide-pu-icon">🌌</div>
+              <div><strong>Flickering Sky Platforms (L9)</strong> — Blink amber before fading for 1.5s — grab <strong>Time-Slow</strong> to slow their rhythm!</div>
+            </div>
+            <div class="guide-pu-card">
+              <div class="guide-pu-icon">⚔️</div>
+              <div><strong>Twin Mini-Bosses (L10 Phase 1)</strong> — Outrun <strong>Crimson Warden</strong> &amp; <strong>Cobalt Mech</strong>; ${freezeHint} their open Cores!</div>
+            </div>
+            <div class="guide-pu-card">
+              <div class="guide-pu-icon">👑</div>
+              <div><strong>Galaxy Emperor (L10 Phase 2)</strong> — Drift the Citadel Bridge, stun the Emperor Core, and blast off in the <strong>Golden Rocket</strong>!</div>
+            </div>
+          </div>
+          <div class="guide-tip-box good" style="margin-top: 10px;">
+            <strong>👑 Super Galaxy Trophy:</strong> Defeat Level 10 to unlock the glowing <strong>Super Galaxy Trophy</strong> on your Title Screen &amp; Level Select!
+          </div>
+        </div>
+      `;
+    }
+
     return `
       <div class="guide-page">
         <div class="guide-page-hero">
           <span class="guide-hero-icon">🏁</span>
           <div>
-            <h3 class="guide-page-heading">7. Checkpoints, Armor &amp; Instant Respawn</h3>
+            <h3 class="guide-page-heading">8. Checkpoints, Armor &amp; Instant Respawn</h3>
             <p class="guide-page-lead">
               Never worry about losing your whole run — Moon Dash is built for non-stop fun!
             </p>

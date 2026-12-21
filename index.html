@@ -142,19 +142,19 @@
               <div class="pu-timer-bar"><div id="pill-triplefreeze-fill" class="pu-timer-fill"></div></div>
             </div>
           </div>
-        </div>
 
-        <!-- Level 4 Boss Weak-Spot Alert Pill -->
-        <div id="boss-hud-pill" class="boss-hud-pill hidden" role="status" aria-live="polite">
-          <span class="boss-hud-icon">👾</span>
-          <span id="boss-hud-text" class="boss-hud-text">BOSS CORE OPEN! FREEZE IT [F / CLICK]!</span>
-          <span id="boss-stun-counter" class="boss-stun-counter">STUNS: 0</span>
-        </div>
+          <!-- Boss Weak-Spot Alert Pill (Level 4 Giant Boss, Level 10 Twin Mini-Bosses & Galaxy Emperor) -->
+          <div id="boss-hud-pill" class="boss-hud-pill hidden" role="status" aria-live="polite">
+            <span class="boss-hud-icon">👾</span>
+            <span id="boss-hud-text" class="boss-hud-text">BOSS CORE OPEN! FREEZE IT [F / CLICK]!</span>
+            <span id="boss-stun-counter" class="boss-stun-counter">STUNS: 0</span>
+          </div>
 
-        <!-- Center Event Toast / Banner -->
-        <div id="banner-toast" class="banner-toast hidden" role="status" aria-live="polite">
-          <div id="banner-title" class="banner-title"></div>
-          <div id="banner-sub" class="banner-sub"></div>
+          <!-- Center Event Toast / Banner -->
+          <div id="banner-toast" class="banner-toast hidden" role="status" aria-live="polite">
+            <div id="banner-title" class="banner-title"></div>
+            <div id="banner-sub" class="banner-sub"></div>
+          </div>
         </div>
 
         <!-- Pointer Lock / Look Hint (Desktop Only) -->
@@ -262,6 +262,7 @@
           <div class="title-top-badges">
             <div id="title-level-tag" class="level-tag">LEVEL 1 · NEON CRATER RUN</div>
             <div id="title-trophy-badge" class="trophy-pill hidden">🏆 BOSS TROPHY</div>
+            <div id="title-super-trophy-badge" class="super-trophy-pill hidden">👑 SUPER GALAXY TROPHY</div>
           </div>
 
           <h1 class="game-title">
@@ -269,11 +270,11 @@
             <span class="title-magenta">NEON ALIEN ESCAPE</span>
           </h1>
           <p id="title-tagline" class="title-tagline">
-            Jetpack over glowing craters, drift the Moon Rover, sneak through crystal caves, and beat the Giant Alien Boss!
+            Jetpack over glowing craters, drift the Moon Rover, master 10 neon worlds, and defeat the Galaxy Emperor!
           </p>
 
           <div class="title-summary-bar">
-            <span class="summary-chip">★ <strong id="title-total-stars">0 / 140</strong> Stars</span>
+            <span class="summary-chip">★ <strong id="title-total-stars">0 / 200</strong> Stars</span>
             <span class="summary-chip coin-summary-chip">🪙 <strong id="title-coins">0</strong> Coins</span>
             <span class="summary-chip">🎨 Visor: <strong id="title-visor-name">Cyan Default</strong></span>
             <span id="title-best-chip" class="summary-chip hidden">⏱ Best: <strong id="title-best-time">--:--.-</strong> <span id="title-best-medal"></span></span>
@@ -317,10 +318,11 @@
         <div class="overlay-card wide-modal-card">
           <div class="modal-top-bar">
             <div class="guide-heading-group">
-              <div class="guide-eyebrow">7-LEVEL NEON CAMPAIGN</div>
+              <div class="guide-eyebrow">10-LEVEL NEON CAMPAIGN</div>
               <h2 id="levels-modal-title" class="guide-title">SELECT LEVEL</h2>
             </div>
-            <div class="modal-stars-pill">★ <strong id="levels-total-stars">0 / 140</strong></div>
+            <div id="levels-super-trophy-pill" class="super-trophy-pill hidden">👑 SUPER TROPHY</div>
+            <div class="modal-stars-pill">★ <strong id="levels-total-stars">0 / 200</strong></div>
             <div class="modal-coins-pill">🪙 <strong id="levels-coins">0</strong></div>
             <button id="btn-levels-close-x" class="guide-close-x" type="button" aria-label="Close Level Select">✕</button>
           </div>
@@ -379,12 +381,12 @@
               <div class="guide-eyebrow">FREE STAR REWARDS</div>
               <h2 id="visors-modal-title" class="guide-title">NEON VISOR COLORS</h2>
             </div>
-            <div class="modal-stars-pill">★ <strong id="visors-total-stars">0 / 80</strong></div>
+            <div class="modal-stars-pill">★ <strong id="visors-total-stars">0 / 200</strong></div>
             <button id="btn-visors-close-x" class="guide-close-x" type="button" aria-label="Close Visor Picker">✕</button>
           </div>
 
           <p class="modal-lead">
-            Collect Moon Stars across all 7 levels to unlock glowing helmet visor tints — switch anytime!
+            Collect Moon Stars across all 10 levels to unlock 11 glowing helmet visor tints — switch anytime!
           </p>
 
           <div id="visors-grid" class="visors-grid"></div>
@@ -428,6 +430,7 @@
             <div id="victory-new-best" class="new-best-pill hidden">🏆 NEW BEST TIME!</div>
             <div id="victory-medal-upgrade" class="upgrade-pill hidden">⬆ MEDAL UPGRADED!</div>
             <div id="victory-boss-trophy" class="trophy-pill hidden">🏆 BOSS TROPHY EARNED!</div>
+            <div id="victory-super-trophy" class="super-trophy-pill hidden">👑 SUPER GALAXY TROPHY EARNED!</div>
           </div>
 
           <div id="victory-unlock-notice" class="unlock-notice hidden"></div>
@@ -502,7 +505,7 @@
             <button id="btn-guide-prev" class="guide-nav-btn" type="button">← Back</button>
             <div class="guide-dots-wrap">
               <div id="guide-dots" class="guide-dots"></div>
-              <div id="guide-page-counter" class="guide-page-counter">1 / 6</div>
+              <div id="guide-page-counter" class="guide-page-counter">1 / 8</div>
             </div>
             <button id="btn-guide-next" class="guide-nav-btn" type="button">Next →</button>
           </div>

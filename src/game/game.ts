@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SfxEngine } from '../audio/sfx';
 import { AlienManager } from '../entities/aliens';
-import { GiantAlienBoss } from '../entities/boss';
+import { GalaxyEmperorBoss, GiantAlienBoss, TwinMiniBossSquad } from '../entities/boss';
 import { PickupManager } from '../entities/pickups';
 import { VfxManager } from '../entities/vfx';
 import { buildNeonSpaceEnvironment, type NeonSpaceEnvironment } from './environment';
@@ -63,6 +63,11 @@ export interface GameDebugSnapshot {
   bossWeakSpotOpen: boolean;
   bossFrozen: boolean;
   bossStuns: number;
+  twinBossesActive: boolean;
+  twinBossesFrozenCount: number;
+  emperorActive: boolean;
+  emperorWeakSpotOpen: boolean;
+  emperorFrozen: boolean;
   checkpointIndex: number;
   elapsedSec: number;
   touchUiEnabled: boolean;
@@ -101,6 +106,8 @@ export class MoonDashGame {
   private aliens!: AlienManager;
   private pickups!: PickupManager;
   private boss: GiantAlienBoss | null = null;
+  private twinBosses: TwinMiniBossSquad | null = null;
+  private emperorBoss: GalaxyEmperorBoss | null = null;
 
   private state: GameState = 'title';
   private simTime = 0;
@@ -120,6 +127,8 @@ export class MoonDashGame {
   private lastBouncePadTime = -10;
   private lastWarpTime = -10;
   private lastBarrierBumpTime = -10;
+  private lastConveyorSfxTime = -10;
+  private lastFlickerTickTime = -10;
   private lastFrameMs = 0;
   private dangerAmount = 0;
   private cameraShake = 0;
@@ -137,6 +146,10 @@ export class MoonDashGame {
   private seenBounceCoach = false;
   private seenMeteorCoach = false;
   private seenWarpCoach = false;
+  private seenConveyorCoach = false;
+  private seenFlickerCoach = false;
+  private seenTwinBossCoach = false;
+  private seenEmperorCoach = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
@@ -312,6 +325,20 @@ export class MoonDashGame {
       disposeLevelObjectTree(this.boss.group);
       this.boss = null;
     }
+    if (this.twinBosses) {
+      this.twinBosses.clearHazards();
+      this.scene.remove(this.twinBosses.group);
+      this.scene.remove(this.twinBosses.hazardGroup);
+      disposeLevelObjectTree(this.twinBosses.group);
+      this.twinBosses = null;
+    }
+    if (this.emperorBoss) {
+      this.emperorBoss.clearHazards();
+      this.scene.remove(this.emperorBoss.group);
+      this.scene.remove(this.emperorBoss.hazardGroup);
+      disposeLevelObjectTree(this.emperorBoss.group);
+      this.emperorBoss = null;
+    }
     this.vfx.clear();
   }
 
@@ -332,7 +359,15 @@ export class MoonDashGame {
     );
     this.scene.add(this.pickups.group);
 
-    if (this.level.bossConfig) {
+    if (this.level.bossConfig?.mode === 'emperor-finale') {
+      this.twinBosses = new TwinMiniBossSquad(this.level.bossConfig.startZ);
+      this.scene.add(this.twinBosses.group);
+      this.scene.add(this.twinBosses.hazardGroup);
+
+      this.emperorBoss = new GalaxyEmperorBoss(this.level.bossConfig.hangarZ + 28);
+      this.scene.add(this.emperorBoss.group);
+      this.scene.add(this.emperorBoss.hazardGroup);
+    } else if (this.level.bossConfig) {
       this.boss = new GiantAlienBoss(this.level.bossConfig.startZ);
       this.scene.add(this.boss.group);
       this.scene.add(this.boss.shockwaveGroup);
@@ -505,6 +540,12 @@ export class MoonDashGame {
     if (this.boss && this.level.bossConfig) {
       this.boss.reset(this.level.bossConfig.startZ);
     }
+    if (this.twinBosses && this.level.bossConfig) {
+      this.twinBosses.reset(this.level.bossConfig.startZ);
+    }
+    if (this.emperorBoss && this.level.bossConfig) {
+      this.emperorBoss.reset(this.level.bossConfig.hangarZ + 28);
+    }
     if (this.level.parkedRoverMesh) {
       this.level.parkedRoverMesh.visible = true;
     }
@@ -516,7 +557,29 @@ export class MoonDashGame {
     }
 
     this.setPlayingState();
-    if (this.activeLevelNumber === 5) {
+    if (this.activeLevelNumber === 10) {
+      this.sfx.playTwinMiniBossRoar();
+      const sub = this.input.touchUiEnabled
+        ? 'Dodge Twin Mini-Bosses & tap FREEZE when their Cores open!'
+        : 'Outrun Twin Mini-Bosses · Click or press F when their Cores open!';
+      this.hud.showBanner('👑 GALAXY EMPEROR FINALE!', sub, 'warn', 3700);
+    } else if (this.activeLevelNumber === 9) {
+      this.sfx.playCrystalChime();
+      this.hud.showBanner(
+        'ASTEROID SKY-BRIDGE GP 🌌',
+        'Time flickering platforms, ride Warp Portals & roar across the Aurora Rover GP!',
+        'info',
+        3500,
+      );
+    } else if (this.activeLevelNumber === 8) {
+      this.sfx.playConveyorWhoosh(true);
+      this.hud.showBanner(
+        'LAVA CORE TURBO FACTORY 🌋',
+        'Ride green Turbo Conveyors, jump Plasma Pools & race the Lava Bridge Rover!',
+        'warn',
+        3500,
+      );
+    } else if (this.activeLevelNumber === 5) {
       this.sfx.playBouncePadBoing();
       this.hud.showBanner(
         'BOUNCY BUBBLE SPEEDWAY 🫧',
@@ -630,7 +693,9 @@ export class MoonDashGame {
     );
     this.progress = summary.progress;
 
-    if (this.activeLevelNumber === 4) {
+    if (this.activeLevelNumber === 10) {
+      this.sfx.playSuperTrophyVictoryMelody();
+    } else if (this.activeLevelNumber === 4) {
       this.sfx.playBossRocketFinaleJingle();
     } else {
       this.sfx.playVictoryFanfare();
@@ -781,6 +846,56 @@ export class MoonDashGame {
         }
         this.vfx.spawnBurst(a.aimCenter, '#8ffcff', 14, 7.5, 4);
       }
+
+      // Triple Freeze Wave can ALSO stun Level 4 Boss, BOTH Twin Mini-Bosses, or Galaxy Emperor!
+      if (this.boss && this.boss.isWeakSpotOpen && this.boss.checkFreezeRayHit(origin, dir, this.activeControllerPos, 80)) {
+        if (this.boss.freezeStun(4.4)) {
+          this.bossStunsCount += 1;
+          newlyFrozenTotal += 1;
+          this.sfx.playBossFreezeStun();
+          this.vfx.spawnRingWave(this.boss.aimCenter, '#2cf4ff', 10);
+          this.vfx.spawnBurst(this.boss.aimCenter, '#8ffcff', 28, 10, 4);
+        }
+      }
+      if (this.twinBosses && this.twinBosses.active) {
+        const twinHits = this.twinBosses.findTripleFreezeTargets(origin, dir, this.activeControllerPos, 74);
+        let twinsFrozenNow = 0;
+        for (const u of twinHits) {
+          if (u.weakSpotTimer > 0 && this.twinBosses.freezeUnit(u, 4.4)) {
+            this.bossStunsCount += 1;
+            twinsFrozenNow += 1;
+            newlyFrozenTotal += 1;
+            this.vfx.spawnRingWave(u.aimCenter, '#2cf4ff', 8.5);
+            this.vfx.spawnBurst(u.aimCenter, '#8ffcff', 22, 9, 4);
+          }
+        }
+        if (twinsFrozenNow > 0) {
+          this.sfx.playBossFreezeStun();
+          this.hud.showBanner(
+            twinsFrozenNow >= 2 ? 'BOTH MINI-BOSSES FROZEN! ❄❄❄' : `MINI-BOSS FROZEN! ❄ STUN x${this.bossStunsCount}`,
+            'Pushed back in solid neon ice — DASH AHEAD!',
+            'good',
+            2000,
+          );
+          return;
+        }
+      }
+      if (this.emperorBoss && this.emperorBoss.active && this.emperorBoss.isWeakSpotOpen && this.emperorBoss.checkFreezeRayHit(origin, dir, this.activeControllerPos, 90)) {
+        if (this.emperorBoss.freezeStun(4.8)) {
+          this.bossStunsCount += 1;
+          this.sfx.playBossFreezeStun();
+          this.vfx.spawnRingWave(this.emperorBoss.aimCenter, '#ffe047', 12);
+          this.vfx.spawnBurst(this.emperorBoss.aimCenter, '#8ffcff', 32, 11, 4);
+          this.hud.showBanner(
+            `👑 EMPEROR FROZEN! ❄ STUN x${this.bossStunsCount}`,
+            'Galaxy Emperor iced solid — ROAR TO THE GOLDEN ROCKET!',
+            'good',
+            2200,
+          );
+          return;
+        }
+      }
+
       if (newlyFrozenTotal > 0) {
         this.sfx.playAlienFrozen();
         this.hud.showBanner(
@@ -853,6 +968,68 @@ export class MoonDashGame {
       return;
     }
 
+    // Check Twin Mini-Bosses Weak-Spot Freeze-Stun (Level 10 Phase 1)!
+    if (this.twinBosses && this.twinBosses.active) {
+      const hitTwin = this.twinBosses.checkFreezeRayHit(origin, dir, this.activeControllerPos, 74);
+      if (hitTwin) {
+        this.vfx.spawnFreezeBeam(muzzle, hitTwin.aimCenter);
+        if (hitTwin.weakSpotTimer > 0) {
+          if (this.twinBosses.freezeUnit(hitTwin, 4.2)) {
+            this.bossStunsCount += 1;
+            this.sfx.playBossFreezeStun();
+            this.vfx.spawnRingWave(hitTwin.aimCenter, '#2cf4ff', 8.5);
+            this.vfx.spawnBurst(hitTwin.aimCenter, '#8ffcff', 24, 9.5, 4);
+            this.hud.showBanner(
+              `${hitTwin.name.toUpperCase()} FROZEN! ❄`,
+              `Stun x${this.bossStunsCount} — Knocked back for 4s!`,
+              'good',
+              1900,
+            );
+          }
+        } else {
+          this.vfx.spawnBurst(hitTwin.aimCenter, '#b86bff', 12, 6, 4);
+          this.hud.showBanner(
+            'TWIN ARMOR DEFLECTED!',
+            'Wait for a Twin Mini-Boss Weak-Spot Core to glow gold/cyan!',
+            'info',
+            1500,
+          );
+        }
+        return;
+      }
+    }
+
+    // Check Galaxy Emperor Weak-Spot Freeze-Stun (Level 10 Phase 2)!
+    if (this.emperorBoss && this.emperorBoss.active) {
+      if (this.emperorBoss.checkFreezeRayHit(origin, dir, this.activeControllerPos, 90)) {
+        const targetPoint = this.emperorBoss.aimCenter;
+        this.vfx.spawnFreezeBeam(muzzle, targetPoint);
+        if (this.emperorBoss.isWeakSpotOpen) {
+          if (this.emperorBoss.freezeStun(4.5)) {
+            this.bossStunsCount += 1;
+            this.sfx.playBossFreezeStun();
+            this.vfx.spawnRingWave(targetPoint, '#ffe047', 12);
+            this.vfx.spawnBurst(targetPoint, '#8ffcff', 32, 11, 4);
+            this.hud.showBanner(
+              `👑 EMPEROR FROZEN! ❄ STUN x${this.bossStunsCount}`,
+              'Galaxy Emperor stunned solid — BLAST TO THE GOLDEN ROCKET!',
+              'good',
+              2100,
+            );
+          }
+        } else {
+          this.vfx.spawnBurst(targetPoint, '#ffe047', 12, 6, 4);
+          this.hud.showBanner(
+            'EMPEROR SHIELD DEFLECTED!',
+            'Wait for the Emperor Gold/Cyan Weak-Spot Core to open!',
+            'info',
+            1500,
+          );
+        }
+        return;
+      }
+    }
+
     const farPoint = origin.clone().addScaledVector(dir, 38);
     this.vfx.spawnFreezeBeam(muzzle, farPoint);
   }
@@ -874,7 +1051,7 @@ export class MoonDashGame {
   }
 
   private handleHazardHit(
-    source: 'alien' | 'laser' | 'crater' | 'turret' | 'meteor',
+    source: 'alien' | 'laser' | 'crater' | 'turret' | 'meteor' | 'lava',
     alienRef?: ReturnType<AlienManager['aliens']['at']>,
   ): void {
     const invuln = this.inRoverMode ? this.rover.invulnTimer : this.player.invulnTimer;
@@ -965,6 +1142,26 @@ export class MoonDashGame {
         this.level.trackCenterXAtZ ? this.level.trackCenterXAtZ(this.currentSpawn.z + 24) : 0,
       );
     }
+    if (this.twinBosses && this.emperorBoss) {
+      if (this.inRoverMode) {
+        this.twinBosses.setActive(false);
+        this.emperorBoss.activateAt(
+          this.currentSpawn.z + 28,
+          this.level.getApproxFloorY(this.currentSpawn.z + 28),
+          this.level.trackCenterXAtZ ? this.level.trackCenterXAtZ(this.currentSpawn.z + 28) : 0,
+        );
+      } else {
+        this.emperorBoss.active = false;
+        this.emperorBoss.group.visible = false;
+        this.emperorBoss.clearHazards();
+        this.twinBosses.setActive(true);
+        this.twinBosses.pushBehindZ(
+          this.currentSpawn.z + 22,
+          this.level.getApproxFloorY(this.currentSpawn.z + 22),
+          this.level.trackCenterXAtZ ? this.level.trackCenterXAtZ(this.currentSpawn.z + 22) : 0,
+        );
+      }
+    }
     this.respawnFreezeTimer = 0.36;
 
     const cpName =
@@ -972,19 +1169,21 @@ export class MoonDashGame {
         ? 'START PAD'
         : `CHECKPOINT ${this.activeCheckpointIndex}`;
     const reasonText =
-      source === 'meteor'
-        ? 'Steer around glowing red Meteor Target Rings or use Time-Slow!'
-        : source === 'turret'
-          ? 'Freeze Laser Turrets [Click / F] or slip past with Invisibility Cloak!'
-          : this.inRoverMode
-            ? source === 'crater'
-              ? 'Hit the glowing ramps at full speed to soar over fissures!'
-              : 'Zap chasing drones with Freeze Ray [Click / F]!'
-            : source === 'crater'
-              ? 'Watch those glowing craters! Hold Space for Jetpack!'
-              : source === 'laser'
-                ? 'Time the laser gate or jetpack over!'
-                : 'Blast aliens with Freeze Ray [Click / F]!';
+      source === 'lava'
+        ? 'Jump or Jetpack cleanly over pulsing Plasma Pools!'
+        : source === 'meteor'
+          ? 'Steer around glowing red Meteor Target Rings or use Time-Slow!'
+          : source === 'turret'
+            ? 'Freeze Laser Turrets [Click / F] or slip past with Invisibility Cloak!'
+            : this.inRoverMode
+              ? source === 'crater'
+                ? 'Hit the glowing ramps at full speed to soar over fissures!'
+                : 'Zap chasing drones & bosses with Freeze Ray [Click / F]!'
+              : source === 'crater'
+                ? 'Watch those glowing craters! Hold Space for Jetpack!'
+                : source === 'laser'
+                  ? 'Time the laser gate or jetpack over!'
+                  : 'Blast aliens & bosses with Freeze Ray [Click / F]!';
 
     this.hud.showBanner(`BOING! BACK TO ${cpName}`, reasonText, 'warn', 1750);
   }
@@ -1174,6 +1373,86 @@ export class MoonDashGame {
 
     // Level hazards & moving elements use hazardTime (slowed to 40% during Time-Slow Orb!)
     this.level.update(this.hazardTime, dt * timeScale);
+
+    // Conveyor Belts push force (Levels 8 & 10!)
+    if (this.level.conveyorBelts) {
+      const grounded = this.inRoverMode ? this.rover.grounded : this.player.grounded;
+      if (grounded) {
+        for (const belt of this.level.conveyorBelts) {
+          if (
+            activePos.x >= belt.minX - 0.3 &&
+            activePos.x <= belt.maxX + 0.3 &&
+            activePos.z >= belt.minZ - 0.3 &&
+            activePos.z <= belt.maxZ + 0.3 &&
+            Math.abs(activePos.y - belt.y) < 1.15
+          ) {
+            const cCenterX = centerXFn(activePos.z);
+            const cHalfW = this.level.trackHalfWidthAtZ(activePos.z) - activeRadius;
+            activePos.x = THREE.MathUtils.clamp(
+              activePos.x + belt.pushX * dt,
+              cCenterX - cHalfW,
+              cCenterX + cHalfW,
+            );
+            activePos.z = Math.max(
+              this.level.finishBarrierZ + activeRadius,
+              Math.min(8.5, activePos.z + belt.pushZ * dt),
+            );
+            if (this.simTime - this.lastConveyorSfxTime > 0.65) {
+              this.lastConveyorSfxTime = this.simTime;
+              this.sfx.playConveyorWhoosh(belt.isTurboForward);
+            }
+            if (!this.seenConveyorCoach) {
+              this.seenConveyorCoach = true;
+              this.hud.showBanner(
+                belt.isTurboForward ? 'TURBO CONVEYOR BELT! ⚡' : 'HAZARD CONVEYOR BELT! ⚠',
+                'Green belts boost you forward · Amber belts push backward/sideways!',
+                belt.isTurboForward ? 'good' : 'warn',
+                2100,
+              );
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    // Flickering Platforms telegraph tick SFX & contextual coach (Levels 9 & 10!)
+    if (this.level.flickerPlatforms && this.level.flickerPlatforms.length > 0) {
+      let nearFlickerTelegraph = false;
+      let nearAnyFlicker = false;
+      for (const fp of this.level.flickerPlatforms) {
+        const dZ = Math.abs(activePos.z - fp.mesh.position.z);
+        if (dZ < 22) {
+          nearAnyFlicker = true;
+          if (fp.isTelegraphing) nearFlickerTelegraph = true;
+        }
+      }
+      if (nearFlickerTelegraph && this.simTime - this.lastFlickerTickTime > 0.36) {
+        this.lastFlickerTickTime = this.simTime;
+        this.sfx.playFlickerTick();
+      }
+      if (nearAnyFlicker && !this.seenFlickerCoach) {
+        this.seenFlickerCoach = true;
+        this.hud.showBanner(
+          'FLICKERING SKY PLATFORMS! ✨',
+          'Platforms blink amber before vanishing for 1.5s — Time-Slow slows them!',
+          'info',
+          2200,
+        );
+      }
+    }
+
+    // Pulsing Plasma Pools hazard check (Levels 8 & 10!)
+    if (this.level.plasmaPools) {
+      for (const pool of this.level.plasmaPools) {
+        const dXZ = Math.hypot(activePos.x - pool.x, activePos.z - pool.z);
+        if (dXZ <= pool.currentRadius + activeRadius * 0.35 && activePos.y < pool.y + 0.92) {
+          this.sfx.playLavaSizzle();
+          this.handleHazardHit('lava');
+          return;
+        }
+      }
+    }
 
     // Moving Crystal Walls collision (Level 3)
     if (this.level.movingWalls) {
@@ -1403,17 +1682,31 @@ export class MoonDashGame {
       this.hud.setPointerLockHint(this.input.isPointerLocked, this.input.touchUiEnabled, true);
       this.sfx.playRoverEngage();
       this.vfx.spawnRingWave(hangarSpawn.clone().add(new THREE.Vector3(0, 1.0, 0)), '#66ff44', 9);
-      this.hud.showBanner(
-        'MOON ROVER ENGAGED! 🚙🔥',
-        this.input.touchUiEnabled
-          ? 'Push Stick UP to Drive · Hold DRIFT on curves!'
-          : 'SHIFT+A/D to Drift · W/S Drive & Reverse · Space Jump!',
-        'good',
-        3200,
-      );
+
+      // Level 10 Phase 1 -> Phase 2 Boss Hand-Off: Retire Twin Mini-Bosses & Awaken Galaxy Emperor!
+      if (this.twinBosses && this.emperorBoss) {
+        this.twinBosses.setActive(false);
+        this.emperorBoss.activateAt(hangarSpawn.z + 28, hangarSpawn.y, 0);
+        this.sfx.playEmperorFanfare();
+        this.hud.showBanner(
+          '👑 GALAXY EMPEROR AWAKENS! 🚙🔥',
+          'Outrun Shockwaves & Meteors · Freeze the Emperor Core & reach the Golden Rocket!',
+          'warn',
+          3600,
+        );
+      } else {
+        this.hud.showBanner(
+          'MOON ROVER ENGAGED! 🚙🔥',
+          this.input.touchUiEnabled
+            ? 'Push Stick UP to Drive · Hold DRIFT on curves!'
+            : 'SHIFT+A/D to Drift · W/S Drive & Reverse · Space Jump!',
+          'good',
+          3200,
+        );
+      }
     }
 
-    // Giant Alien Boss AI, Shockwave Slams & Weak-Spot Core (Level 4)!
+    // Giant Alien Boss (Level 4), Twin Mini-Bosses (Level 10 P1), & Galaxy Emperor (Level 10 P2)!
     let bossDistBehind = Infinity;
     if (this.boss) {
       const bossRes = this.boss.update(
@@ -1447,6 +1740,92 @@ export class MoonDashGame {
         this.sfx.playAlienUnfreeze();
       }
       if (bossRes.caughtPlayer || bossRes.hitByShockwave) {
+        this.handleHazardHit('alien');
+        return;
+      }
+    }
+
+    if (this.twinBosses && this.twinBosses.active) {
+      const twinRes = this.twinBosses.update(
+        dt * timeScale,
+        this.hazardTime,
+        this.activeControllerPos,
+        this.level.getApproxFloorY,
+        centerXFn,
+      );
+      bossDistBehind = Math.min(bossDistBehind, twinRes.distBehind);
+      this.dangerAmount = Math.max(this.dangerAmount, twinRes.dangerAmount);
+
+      if (twinRes.roarNow) this.sfx.playTwinMiniBossRoar();
+      if (twinRes.attackSpawnedNow) this.sfx.playShockwaveBoom();
+      if (twinRes.meteorImpactedPositions.length > 0) {
+        this.sfx.playMeteorImpact();
+        this.cameraShake = Math.max(this.cameraShake, 0.36);
+        for (const imp of twinRes.meteorImpactedPositions) {
+          this.vfx.spawnRingWave(imp.clone().add(new THREE.Vector3(0, 0.3, 0)), '#2cf4ff', 6.4);
+          this.vfx.spawnBurst(imp.clone().add(new THREE.Vector3(0, 0.8, 0)), '#ffe047', 16, 9, 8);
+        }
+      }
+      if (twinRes.weakSpotOpenedNow) {
+        this.sfx.playBossWeakSpotAlert();
+        if (!this.seenTwinBossCoach) {
+          this.seenTwinBossCoach = true;
+          this.hud.showBanner(
+            'TWIN MINI-BOSS CORE OPEN! ❄',
+            this.input.touchUiEnabled
+              ? 'Tap FREEZE now to ice-stun Crimson Warden or Cobalt Mech!'
+              : 'Click or press F now to ice-stun Crimson Warden or Cobalt Mech!',
+            'warn',
+            2200,
+          );
+        }
+      }
+      if (twinRes.unfrozeNow) this.sfx.playAlienUnfreeze();
+      if (twinRes.caughtPlayer || twinRes.hitByHazard) {
+        this.handleHazardHit('alien');
+        return;
+      }
+    }
+
+    if (this.emperorBoss && this.emperorBoss.active) {
+      const empRes = this.emperorBoss.update(
+        dt * timeScale,
+        this.hazardTime,
+        this.activeControllerPos,
+        this.level.getApproxFloorY,
+        centerXFn,
+        this.level.goalPosition.z,
+      );
+      bossDistBehind = Math.min(bossDistBehind, empRes.distBehind);
+      this.dangerAmount = Math.max(this.dangerAmount, empRes.dangerAmount);
+
+      if (empRes.stompNow) this.sfx.playEmperorStomp();
+      if (empRes.shockwaveSpawnedNow) this.sfx.playShockwaveBoom();
+      if (empRes.meteorDroppedNow) this.sfx.playMeteorWhistle();
+      if (empRes.meteorImpactedPositions.length > 0) {
+        this.sfx.playMeteorImpact();
+        this.cameraShake = Math.max(this.cameraShake, 0.45);
+        for (const imp of empRes.meteorImpactedPositions) {
+          this.vfx.spawnRingWave(imp.clone().add(new THREE.Vector3(0, 0.3, 0)), '#ff3de8', 7.2);
+          this.vfx.spawnBurst(imp.clone().add(new THREE.Vector3(0, 0.8, 0)), '#ffe047', 20, 10, 8);
+        }
+      }
+      if (empRes.weakSpotOpenedNow) {
+        this.sfx.playBossWeakSpotAlert();
+        if (!this.seenEmperorCoach) {
+          this.seenEmperorCoach = true;
+          this.hud.showBanner(
+            '👑 EMPEROR CORE OPEN! ❄ FREEZE IT!',
+            this.input.touchUiEnabled
+              ? 'Tap FREEZE now to stun the Galaxy Emperor!'
+              : 'Click or press F now to stun the Galaxy Emperor!',
+            'warn',
+            2300,
+          );
+        }
+      }
+      if (empRes.unfrozeNow) this.sfx.playAlienUnfreeze();
+      if (empRes.caughtPlayer || empRes.hitByShockwave) {
         this.handleHazardHit('alien');
         return;
       }
@@ -1579,26 +1958,54 @@ export class MoonDashGame {
     this.camera.getWorldPosition(camOrigin);
     this.camera.getWorldDirection(camDir);
     const bossLocked =
-      this.boss !== null &&
-      this.boss.isWeakSpotOpen &&
-      this.boss.checkFreezeRayHit(camOrigin, camDir, this.activeControllerPos, 78);
+      (this.boss !== null &&
+        this.boss.isWeakSpotOpen &&
+        this.boss.checkFreezeRayHit(camOrigin, camDir, this.activeControllerPos, 78)) ||
+      (this.twinBosses !== null &&
+        this.twinBosses.active &&
+        this.twinBosses.anyWeakSpotOpen &&
+        this.twinBosses.checkFreezeRayHit(camOrigin, camDir, this.activeControllerPos, 74) !== null) ||
+      (this.emperorBoss !== null &&
+        this.emperorBoss.active &&
+        this.emperorBoss.isWeakSpotOpen &&
+        this.emperorBoss.checkFreezeRayHit(camOrigin, camDir, this.activeControllerPos, 90));
     const targetLocked =
       bossLocked || this.aliens.findFreezeTarget(camOrigin, camDir, 54) !== null;
 
     const progress = THREE.MathUtils.clamp(-activePos.z / this.level.totalLength, 0, 1);
     const nearestThreatBehind = Math.min(alienRes.closestChaserBehindDist, bossDistBehind);
-    const chaserAlertText =
-      this.boss && this.boss.isWeakSpotOpen
-        ? 'CORE OPEN! ❄'
-        : nearestThreatBehind < 14
-          ? this.boss
-            ? 'BOSS CLOSE!'
-            : this.inRoverMode
-              ? 'DRONE CLOSE!'
-              : 'ALIEN CLOSE!'
-          : nearestThreatBehind < 30
-            ? `${Math.round(nearestThreatBehind)}m BEHIND`
-            : 'CLEAR';
+    const anyBossOpen =
+      Boolean(this.boss && this.boss.isWeakSpotOpen) ||
+      Boolean(this.twinBosses && this.twinBosses.active && this.twinBosses.anyWeakSpotOpen) ||
+      Boolean(this.emperorBoss && this.emperorBoss.active && this.emperorBoss.isWeakSpotOpen);
+    const anyBossPresent =
+      Boolean(this.boss && this.boss.active) ||
+      Boolean(this.twinBosses && this.twinBosses.active) ||
+      Boolean(this.emperorBoss && this.emperorBoss.active);
+    const chaserAlertText = anyBossOpen
+      ? 'CORE OPEN! ❄'
+      : nearestThreatBehind < 14
+        ? this.emperorBoss && this.emperorBoss.active
+          ? 'EMPEROR CLOSE!'
+          : this.twinBosses && this.twinBosses.active
+            ? 'TWINS CLOSE!'
+            : this.boss
+              ? 'BOSS CLOSE!'
+              : this.inRoverMode
+                ? 'DRONE CLOSE!'
+                : 'ALIEN CLOSE!'
+        : nearestThreatBehind < 30
+          ? `${Math.round(nearestThreatBehind)}m BEHIND`
+          : 'CLEAR';
+
+    let bossLabel = 'GIANT BOSS';
+    if (this.emperorBoss && this.emperorBoss.active) bossLabel = '👑 GALAXY EMPEROR';
+    else if (this.twinBosses && this.twinBosses.active) bossLabel = '⚔ TWIN MINI-BOSSES';
+
+    const bossFrozenNow =
+      Boolean(this.boss && this.boss.isFrozen) ||
+      Boolean(this.emperorBoss && this.emperorBoss.isFrozen) ||
+      Boolean(this.twinBosses && this.twinBosses.active && this.twinBosses.frozenCount > 0);
 
     this.hud.update({
       levelNumber: this.activeLevelNumber,
@@ -1637,10 +2044,11 @@ export class MoonDashGame {
       roverReverse: this.rover.isReversing,
       roverDriftCharge: this.rover.driftCharge,
       roverDrifting: this.rover.isDrifting,
-      bossActive: Boolean(this.boss && this.boss.active),
-      bossWeakSpotOpen: Boolean(this.boss && this.boss.isWeakSpotOpen),
-      bossFrozen: Boolean(this.boss && this.boss.isFrozen),
+      bossActive: anyBossPresent,
+      bossWeakSpotOpen: anyBossOpen,
+      bossFrozen: bossFrozenNow,
       bossStuns: this.bossStunsCount,
+      bossLabel,
     });
   }
 
@@ -1760,10 +2168,24 @@ export class MoonDashGame {
           aliensFrozen: this.aliensFrozenCount,
           activeMeteors: this.aliens.activeMeteorCount,
           activeBolts: this.aliens.activeBoltCount,
-          bossActive: Boolean(this.boss && this.boss.active),
-          bossWeakSpotOpen: Boolean(this.boss && this.boss.isWeakSpotOpen),
-          bossFrozen: Boolean(this.boss && this.boss.isFrozen),
+          bossActive:
+            Boolean(this.boss && this.boss.active) ||
+            Boolean(this.twinBosses && this.twinBosses.active) ||
+            Boolean(this.emperorBoss && this.emperorBoss.active),
+          bossWeakSpotOpen:
+            Boolean(this.boss && this.boss.isWeakSpotOpen) ||
+            Boolean(this.twinBosses && this.twinBosses.active && this.twinBosses.anyWeakSpotOpen) ||
+            Boolean(this.emperorBoss && this.emperorBoss.active && this.emperorBoss.isWeakSpotOpen),
+          bossFrozen:
+            Boolean(this.boss && this.boss.isFrozen) ||
+            Boolean(this.emperorBoss && this.emperorBoss.isFrozen) ||
+            Boolean(this.twinBosses && this.twinBosses.active && this.twinBosses.frozenCount > 0),
           bossStuns: this.bossStunsCount,
+          twinBossesActive: Boolean(this.twinBosses && this.twinBosses.active),
+          twinBossesFrozenCount: this.twinBosses ? this.twinBosses.frozenCount : 0,
+          emperorActive: Boolean(this.emperorBoss && this.emperorBoss.active),
+          emperorWeakSpotOpen: Boolean(this.emperorBoss && this.emperorBoss.isWeakSpotOpen),
+          emperorFrozen: Boolean(this.emperorBoss && this.emperorBoss.isFrozen),
           checkpointIndex: this.activeCheckpointIndex,
           elapsedSec: Number(this.runElapsed.toFixed(2)),
           touchUiEnabled: this.input.touchUiEnabled,
@@ -1866,6 +2288,13 @@ export class MoonDashGame {
         if (this.boss) {
           this.boss.frozenTimer = 0;
           this.boss.weakSpotTimer = 5.0;
+        }
+        if (this.twinBosses && this.twinBosses.active) {
+          this.twinBosses.openWeakSpotsForQA();
+        }
+        if (this.emperorBoss && this.emperorBoss.active) {
+          this.emperorBoss.frozenTimer = 0;
+          this.emperorBoss.weakSpotTimer = 5.5;
         }
       },
       completeCurrentLevelForQA: () => {

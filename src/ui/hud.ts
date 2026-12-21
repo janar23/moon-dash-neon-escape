@@ -60,11 +60,12 @@ export interface HudSnapshot {
   roverReverse: boolean;
   roverDriftCharge: number; // 0..1
   roverDrifting: boolean;
-  // Boss HUD fields (Level 4)
+  // Boss HUD fields (Level 4 Giant Boss & Level 10 Twin Mini-Bosses / Galaxy Emperor)
   bossActive: boolean;
   bossWeakSpotOpen: boolean;
   bossFrozen: boolean;
   bossStuns: number;
+  bossLabel?: string;
 }
 
 export interface HudCallbacks {
@@ -283,6 +284,8 @@ export class HudManager {
     this.shopOverlay.classList.add('hidden');
     this.renderLevelsGrid(progress);
     this.levelsOverlay.classList.remove('hidden');
+    const card = this.levelsOverlay.querySelector('.wide-modal-card');
+    if (card) card.scrollTop = 0;
   }
 
   public openVisorsModal(progress: GameProgressState): void {
@@ -353,6 +356,9 @@ export class HudManager {
     document.getElementById('title-coins')!.textContent = String(progress.coins);
     document.getElementById('title-visor-name')!.textContent = visorDef.name;
     document.getElementById('title-trophy-badge')!.classList.toggle('hidden', !progress.bossTrophyEarned);
+    document
+      .getElementById('title-super-trophy-badge')!
+      .classList.toggle('hidden', !progress.superTrophyEarned);
 
     const playBtn = document.getElementById('btn-play')!;
     playBtn.textContent = `PLAY LEVEL ${meta.levelNumber}`;
@@ -456,6 +462,9 @@ export class HudManager {
     const maxStars = getMaxPossibleStars();
     document.getElementById('levels-total-stars')!.textContent = `${totalStars} / ${maxStars}`;
     document.getElementById('levels-coins')!.textContent = String(progress.coins);
+    document
+      .getElementById('levels-super-trophy-pill')!
+      .classList.toggle('hidden', !progress.superTrophyEarned);
 
     const grid = document.getElementById('levels-grid')!;
     grid.innerHTML = '';
@@ -479,7 +488,9 @@ export class HudManager {
       const trophyHtml =
         meta.levelNumber === 4 && progress.bossTrophyEarned
           ? `<span class="level-card-trophy">🏆 TROPHY</span>`
-          : '';
+          : meta.levelNumber === 10 && progress.superTrophyEarned
+            ? `<span class="level-card-super-trophy">👑 SUPER TROPHY</span>`
+            : '';
 
       const statsHtml = unlocked
         ? `
@@ -580,11 +591,17 @@ export class HudManager {
     const rec = summary.progress.levels[levelNumber];
 
     document.getElementById('victory-level-tag')!.textContent =
-      levelNumber === 4
-        ? '🚀 MOTHERSHIP ESCAPED · LAUNCH SUCCESS!'
-        : `LEVEL ${levelNumber} · ${meta.title.toUpperCase()} CLEAR!`;
+      levelNumber === 10
+        ? '👑 GALAXY CITADEL ESCAPED · GOLDEN ROCKET LAUNCH!'
+        : levelNumber === 4
+          ? '🚀 MOTHERSHIP ESCAPED · LAUNCH SUCCESS!'
+          : `LEVEL ${levelNumber} · ${meta.title.toUpperCase()} CLEAR!`;
     document.getElementById('victory-title')!.textContent =
-      levelNumber === 4 ? 'GIANT BOSS DEFEATED!' : 'MOON ESCAPE COMPLETE!';
+      levelNumber === 10
+        ? 'GALAXY EMPEROR DEFEATED!'
+        : levelNumber === 4
+          ? 'GIANT BOSS DEFEATED!'
+          : 'MOON ESCAPE COMPLETE!';
 
     document.getElementById('v-time')!.textContent = formatTime(timeSec);
     document.getElementById('v-best-time')!.textContent = formatTime(rec.bestTime ?? timeSec);
@@ -595,8 +612,10 @@ export class HudManager {
     document.getElementById('v-coins')!.textContent =
       `+${totalRunCoins} 🪙 (${summary.progress.coins} total)`;
 
+    const hasBossStuns = levelNumber === 4 || levelNumber === 10;
     const bossStunCard = document.getElementById('v-boss-stuns-card')!;
-    bossStunCard.classList.toggle('hidden', levelNumber !== 4);
+    bossStunCard.classList.toggle('hidden', !hasBossStuns);
+    document.getElementById('v-coins-card')!.classList.toggle('full-span', !hasBossStuns);
     document.getElementById('v-boss-stuns')!.textContent = String(bossStuns);
 
     const medalEl = document.getElementById('victory-medal-pill')!;
@@ -611,9 +630,15 @@ export class HudManager {
     document
       .getElementById('victory-boss-trophy')!
       .classList.toggle('hidden', levelNumber !== 4);
+    document
+      .getElementById('victory-super-trophy')!
+      .classList.toggle('hidden', levelNumber !== 10);
 
-    // Unlock notice for Next Level, Coin Bonus, and/or Visor Colors
+    // Unlock notice for Next Level, Super Galaxy Trophy, Coin Bonus, and/or Visor Colors
     const noticeParts: string[] = [];
+    if (summary.superTrophyAwardedNow) {
+      noticeParts.push('👑 Super Galaxy Trophy Unlocked — You beat all 10 levels!');
+    }
     if (summary.newlyUnlockedLevel) {
       const nextMeta = getLevelMeta(summary.newlyUnlockedLevel);
       noticeParts.push(`🔓 Unlocked Level ${nextMeta.levelNumber}: ${nextMeta.title}!`);
@@ -754,20 +779,21 @@ export class HudManager {
       this.jetpackFill.style.width = `${jpPct}%`;
     }
 
-    // Boss Weak-Spot Alert HUD pill (Level 4)
+    // Boss Weak-Spot Alert HUD pill (Level 4 Giant Boss & Level 10 Twin Mini-Bosses / Galaxy Emperor)
     if (s.bossActive) {
+      const label = s.bossLabel ?? 'GIANT BOSS';
       this.bossHudPill.classList.remove('hidden');
       this.bossHudPill.classList.toggle('weakspot', s.bossWeakSpotOpen && !s.bossFrozen);
       this.bossHudPill.classList.toggle('frozen', s.bossFrozen);
       this.bossStunCounter.textContent = `STUNS: ${s.bossStuns}`;
-      if (s.bossFrozen) {
-        this.bossHudText.textContent = '❄ GIANT BOSS FROZEN! GO! GO! GO!';
+      if (s.bossFrozen && !s.bossWeakSpotOpen) {
+        this.bossHudText.textContent = `❄ ${label} FROZEN! GO! GO! GO!`;
       } else if (s.bossWeakSpotOpen) {
         this.bossHudText.textContent = s.touchUiEnabled
-          ? '⚡ BOSS CORE OPEN! TAP FREEZE NOW!'
-          : '⚡ BOSS CORE OPEN! FREEZE IT [CLICK / F]!';
+          ? `⚡ ${label} CORE OPEN! TAP FREEZE NOW!`
+          : `⚡ ${label} CORE OPEN! FREEZE IT [CLICK / F]!`;
       } else {
-        this.bossHudText.textContent = '👾 GIANT BOSS CHASING · WATCH FOR SHOCKWAVES!';
+        this.bossHudText.textContent = `${label} CHASING · DODGE SHOCKWAVES & METEORS!`;
       }
     } else {
       this.bossHudPill.classList.add('hidden');
