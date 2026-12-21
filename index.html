@@ -46,6 +46,8 @@
         <div id="shield-glow" class="edge-glow shield-glow"></div>
         <div id="speed-glow" class="edge-glow speed-glow"></div>
         <div id="drift-glow" class="edge-glow drift-glow"></div>
+        <div id="timeslow-glow" class="edge-glow timeslow-glow"></div>
+        <div id="cloak-glow" class="edge-glow cloak-glow"></div>
         <div id="respawn-flash" class="respawn-flash"></div>
         <div id="crosshair" class="crosshair">
           <span class="crosshair-dot"></span>
@@ -65,6 +67,10 @@
             <div class="stat-pill">
               <span class="stat-icon star-icon">★</span>
               <span id="hud-stars" class="stat-value">0/20</span>
+            </div>
+            <div class="stat-pill coin-stat-pill" title="Coins for Upgrade Shop">
+              <span class="stat-icon coin-icon">🪙</span>
+              <span id="hud-coins" class="stat-value">0</span>
             </div>
             <div class="stat-pill">
               <span class="stat-icon ice-icon">❄</span>
@@ -103,16 +109,38 @@
           </div>
         </div>
 
-        <!-- Distance to Escape Pad Progress Bar -->
-        <div class="progress-track-wrap">
-          <div class="progress-meta">
-            <span id="hud-zone" class="zone-badge">ZONE 1 · LAUNCH PAD</span>
-            <span id="hud-distance" class="distance-label">520m TO ESCAPE PAD</span>
+        <!-- Distance to Escape Pad Progress Bar + Active Power-Up Pills Stack -->
+        <div class="hud-center-stack">
+          <div class="progress-track-wrap">
+            <div class="progress-meta">
+              <span id="hud-zone" class="zone-badge">ZONE 1 · LAUNCH PAD</span>
+              <span id="hud-distance" class="distance-label">520m TO ESCAPE PAD</span>
+            </div>
+            <div id="hud-progress-bar" class="progress-bar">
+              <div id="hud-progress-fill" class="progress-fill"></div>
+              <div id="hud-progress-markers"></div>
+              <div class="progress-goal" title="Goal">🚀</div>
+            </div>
           </div>
-          <div id="hud-progress-bar" class="progress-bar">
-            <div id="hud-progress-fill" class="progress-fill"></div>
-            <div id="hud-progress-markers"></div>
-            <div class="progress-goal" title="Goal">🚀</div>
+
+          <!-- Active Special Power-Up Timer Pills (Magnet, Time-Slow, Cloak, Triple Freeze) -->
+          <div id="active-powerups-row" class="active-powerups-row hidden" aria-live="polite">
+            <div id="pill-magnet" class="pu-timer-pill magnet hidden">
+              <div class="pu-timer-head"><span>🧲 MAGNET</span><span id="pill-magnet-time">8.0s</span></div>
+              <div class="pu-timer-bar"><div id="pill-magnet-fill" class="pu-timer-fill"></div></div>
+            </div>
+            <div id="pill-timeslow" class="pu-timer-pill timeslow hidden">
+              <div class="pu-timer-head"><span>⏱ TIME-SLOW</span><span id="pill-timeslow-time">4.5s</span></div>
+              <div class="pu-timer-bar"><div id="pill-timeslow-fill" class="pu-timer-fill"></div></div>
+            </div>
+            <div id="pill-cloak" class="pu-timer-pill cloak hidden">
+              <div class="pu-timer-head"><span>👻 CLOAK</span><span id="pill-cloak-time">6.0s</span></div>
+              <div class="pu-timer-bar"><div id="pill-cloak-fill" class="pu-timer-fill"></div></div>
+            </div>
+            <div id="pill-triplefreeze" class="pu-timer-pill triplefreeze hidden">
+              <div class="pu-timer-head"><span>❄❄❄ TRIPLE WAVE</span><span id="pill-triplefreeze-time">3x</span></div>
+              <div class="pu-timer-bar"><div id="pill-triplefreeze-fill" class="pu-timer-fill"></div></div>
+            </div>
           </div>
         </div>
 
@@ -147,8 +175,12 @@
           </div>
 
           <div class="powerup-badges">
-            <div id="badge-shield" class="power-badge shield-badge inactive">
+            <div id="badge-armor" class="power-badge armor-badge hidden" title="Rechargeable Armor Plating">
               <span class="power-icon">🛡</span>
+              <span id="badge-armor-pips" class="armor-pips"></span>
+            </div>
+            <div id="badge-shield" class="power-badge shield-badge inactive">
+              <span class="power-icon">💠</span>
               <span class="power-text">SHIELD</span>
             </div>
             <div id="badge-speed" class="power-badge speed-badge inactive">
@@ -241,7 +273,8 @@
           </p>
 
           <div class="title-summary-bar">
-            <span class="summary-chip">★ <strong id="title-total-stars">0 / 80</strong> Stars</span>
+            <span class="summary-chip">★ <strong id="title-total-stars">0 / 140</strong> Stars</span>
+            <span class="summary-chip coin-summary-chip">🪙 <strong id="title-coins">0</strong> Coins</span>
             <span class="summary-chip">🎨 Visor: <strong id="title-visor-name">Cyan Default</strong></span>
             <span id="title-best-chip" class="summary-chip hidden">⏱ Best: <strong id="title-best-time">--:--.-</strong> <span id="title-best-medal"></span></span>
           </div>
@@ -259,6 +292,9 @@
             </button>
             <button id="btn-title-levels" class="secondary-cta" type="button">
               🗺 LEVELS
+            </button>
+            <button id="btn-title-shop" class="secondary-cta shop-cta" type="button">
+              🛒 SHOP
             </button>
             <button id="btn-title-visors" class="secondary-cta" type="button">
               🎨 VISORS
@@ -281,18 +317,50 @@
         <div class="overlay-card wide-modal-card">
           <div class="modal-top-bar">
             <div class="guide-heading-group">
-              <div class="guide-eyebrow">4-LEVEL NEON CAMPAIGN</div>
+              <div class="guide-eyebrow">7-LEVEL NEON CAMPAIGN</div>
               <h2 id="levels-modal-title" class="guide-title">SELECT LEVEL</h2>
             </div>
-            <div class="modal-stars-pill">★ <strong id="levels-total-stars">0 / 80</strong></div>
+            <div class="modal-stars-pill">★ <strong id="levels-total-stars">0 / 140</strong></div>
+            <div class="modal-coins-pill">🪙 <strong id="levels-coins">0</strong></div>
             <button id="btn-levels-close-x" class="guide-close-x" type="button" aria-label="Close Level Select">✕</button>
           </div>
 
           <div id="levels-grid" class="levels-grid"></div>
 
           <div class="overlay-actions">
+            <button id="btn-levels-shop" class="secondary-cta shop-cta" type="button">🛒 UPGRADE SHOP</button>
             <button id="btn-levels-visors" class="secondary-cta" type="button">🎨 VISOR COLORS</button>
             <button id="btn-levels-close" class="secondary-cta" type="button">BACK</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coin Upgrade Shop Modal -->
+      <div
+        id="shop-overlay"
+        class="screen-overlay modal-overlay hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shop-modal-title"
+      >
+        <div class="overlay-card wide-modal-card">
+          <div class="modal-top-bar">
+            <div class="guide-heading-group">
+              <div class="guide-eyebrow">ASTRONAUT GEAR &amp; ROVER TUNING</div>
+              <h2 id="shop-modal-title" class="guide-title">🛒 COIN UPGRADE SHOP</h2>
+            </div>
+            <div class="modal-coins-pill big">🪙 <strong id="shop-coins-balance">0</strong> COINS</div>
+            <button id="btn-shop-close-x" class="guide-close-x" type="button" aria-label="Close Upgrade Shop">✕</button>
+          </div>
+
+          <p class="modal-lead">
+            Collect spinning Gold Coins on every level and earn Speed Medal bonuses to gear up your Armor, Jetpack Fuel, and Turbo Speed (up to Lv 5)!
+          </p>
+
+          <div id="shop-grid" class="shop-grid"></div>
+
+          <div class="overlay-actions">
+            <button id="btn-shop-close" class="primary-cta guide-play-btn" type="button">DONE</button>
           </div>
         </div>
       </div>
@@ -316,7 +384,7 @@
           </div>
 
           <p class="modal-lead">
-            Collect Moon Stars across all 4 levels to unlock glowing helmet visor tints — switch anytime!
+            Collect Moon Stars across all 7 levels to unlock glowing helmet visor tints — switch anytime!
           </p>
 
           <div id="visors-grid" class="visors-grid"></div>
@@ -381,6 +449,10 @@
               <div class="v-stat-label" id="v-frozen-label">ALIENS FROZEN</div>
               <div id="v-frozen" class="v-stat-value">0</div>
             </div>
+            <div id="v-coins-card" class="v-stat v-stat-coins">
+              <div class="v-stat-label">COINS EARNED</div>
+              <div id="v-coins" class="v-stat-value">+0 🪙</div>
+            </div>
             <div id="v-boss-stuns-card" class="v-stat hidden">
               <div class="v-stat-label">BOSS STUNS</div>
               <div id="v-boss-stuns" class="v-stat-value">0</div>
@@ -391,6 +463,7 @@
 
           <div class="overlay-actions">
             <button id="btn-next-level" class="primary-cta hidden" type="button">NEXT LEVEL →</button>
+            <button id="btn-victory-shop" class="secondary-cta shop-cta" type="button">🛒 SHOP</button>
             <button id="btn-play-again" class="primary-cta" type="button">PLAY AGAIN</button>
             <button id="btn-victory-levels" class="secondary-cta" type="button">🗺 LEVELS</button>
             <button id="btn-back-title" class="secondary-cta" type="button">TITLE</button>

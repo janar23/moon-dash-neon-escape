@@ -5,15 +5,19 @@ import {
   getLevelMeta,
   getMaxPossibleStars,
   getTotalStars,
+  getUpgradeCost,
   getVisorColor,
   isVisorUnlocked,
   LEVEL_METADATA,
+  MAX_LEVEL_NUMBER,
   medalIcon,
   medalLabel,
+  UPGRADE_DEFS,
   VISOR_COLORS,
   type GameProgressState,
   type LevelNumber,
   type LevelWinSummary,
+  type UpgradeId,
   type VisorColorId,
 } from '../game/progress';
 
@@ -24,12 +28,24 @@ export interface HudSnapshot {
   elapsedSec: number;
   stars: number;
   totalStars: number;
+  coins: number;
   aliensFrozen: number;
   jetpackFuel: number; // 0..1 (or drift charge 0..1 in rover mode)
   freezeCooldown: number; // 0..0.72
   hasShield: boolean;
+  armorCharges: number;
+  maxArmorCharges: number;
   speedBoostTimer: number;
   manualBoostCooldown: number;
+  // 4 New Power-Up active states
+  magnetTimer: number;
+  magnetMax: number;
+  timeSlowTimer: number;
+  timeSlowMax: number;
+  cloakTimer: number;
+  cloakMax: number;
+  tripleFreezeTimer: number;
+  tripleFreezeCharges: number;
   distanceRemaining: number;
   goalLabel: string;
   progress: number; // 0..1
@@ -55,6 +71,7 @@ export interface HudCallbacks {
   onSelectLevel: (levelNum: LevelNumber) => void;
   onPlayLevel: (levelNum: LevelNumber) => void;
   onSelectVisor: (visorId: VisorColorId) => void;
+  onBuyUpgrade: (upgradeId: UpgradeId) => void;
 }
 
 export class HudManager {
@@ -69,11 +86,14 @@ export class HudManager {
   private readonly victoryOverlay: HTMLElement;
   private readonly levelsOverlay: HTMLElement;
   private readonly visorsOverlay: HTMLElement;
+  private readonly shopOverlay: HTMLElement;
 
   private readonly roverCockpitFrame: HTMLElement;
   private readonly roverSpeedReadout: HTMLElement;
   private readonly roverGearPill: HTMLElement;
   private readonly driftGlow: HTMLElement;
+  private readonly timeSlowGlow: HTMLElement;
+  private readonly cloakGlow: HTMLElement;
   private readonly primaryMeterLabel: HTMLElement;
 
   private readonly bossHudPill: HTMLElement;
@@ -82,6 +102,7 @@ export class HudManager {
 
   private readonly timerEl: HTMLElement;
   private readonly starsEl: HTMLElement;
+  private readonly coinsEl: HTMLElement;
   private readonly frozenEl: HTMLElement;
   private readonly medalTargetIcon: HTMLElement;
   private readonly medalTargetTime: HTMLElement;
@@ -95,9 +116,25 @@ export class HudManager {
   private readonly freezeState: HTMLElement;
   private readonly freezeFill: HTMLElement;
 
+  private readonly badgeArmor: HTMLElement;
+  private readonly badgeArmorPips: HTMLElement;
   private readonly badgeShield: HTMLElement;
   private readonly badgeSpeed: HTMLElement;
   private readonly badgeSpeedText: HTMLElement;
+
+  private readonly activePowerupsRow: HTMLElement;
+  private readonly pillMagnet: HTMLElement;
+  private readonly pillMagnetTime: HTMLElement;
+  private readonly pillMagnetFill: HTMLElement;
+  private readonly pillTimeSlow: HTMLElement;
+  private readonly pillTimeSlowTime: HTMLElement;
+  private readonly pillTimeSlowFill: HTMLElement;
+  private readonly pillCloak: HTMLElement;
+  private readonly pillCloakTime: HTMLElement;
+  private readonly pillCloakFill: HTMLElement;
+  private readonly pillTripleFreeze: HTMLElement;
+  private readonly pillTripleFreezeTime: HTMLElement;
+  private readonly pillTripleFreezeFill: HTMLElement;
 
   private readonly dangerGlow: HTMLElement;
   private readonly shieldGlow: HTMLElement;
@@ -122,6 +159,8 @@ export class HudManager {
   private bannerTimeout: number | null = null;
   private respawnTimeout: number | null = null;
   private crosshairTimeout: number | null = null;
+  private lastArmorRendered = -1;
+  private lastMaxArmorRendered = -1;
 
   constructor(callbacks: HudCallbacks) {
     this.callbacks = callbacks;
@@ -137,11 +176,14 @@ export class HudManager {
     this.victoryOverlay = document.getElementById('victory-overlay')!;
     this.levelsOverlay = document.getElementById('levels-overlay')!;
     this.visorsOverlay = document.getElementById('visors-overlay')!;
+    this.shopOverlay = document.getElementById('shop-overlay')!;
 
     this.roverCockpitFrame = document.getElementById('rover-cockpit-frame')!;
     this.roverSpeedReadout = document.getElementById('rover-speed-readout')!;
     this.roverGearPill = document.getElementById('rover-gear-pill')!;
     this.driftGlow = document.getElementById('drift-glow')!;
+    this.timeSlowGlow = document.getElementById('timeslow-glow')!;
+    this.cloakGlow = document.getElementById('cloak-glow')!;
     this.primaryMeterLabel = document.getElementById('hud-primary-meter-label')!;
 
     this.bossHudPill = document.getElementById('boss-hud-pill')!;
@@ -150,6 +192,7 @@ export class HudManager {
 
     this.timerEl = document.getElementById('hud-timer')!;
     this.starsEl = document.getElementById('hud-stars')!;
+    this.coinsEl = document.getElementById('hud-coins')!;
     this.frozenEl = document.getElementById('hud-frozen')!;
     this.medalTargetIcon = document.getElementById('hud-medal-icon')!;
     this.medalTargetTime = document.getElementById('hud-medal-time')!;
@@ -163,9 +206,25 @@ export class HudManager {
     this.freezeState = document.getElementById('hud-freeze-state')!;
     this.freezeFill = document.getElementById('hud-freeze-fill')!;
 
+    this.badgeArmor = document.getElementById('badge-armor')!;
+    this.badgeArmorPips = document.getElementById('badge-armor-pips')!;
     this.badgeShield = document.getElementById('badge-shield')!;
     this.badgeSpeed = document.getElementById('badge-speed')!;
     this.badgeSpeedText = document.getElementById('badge-speed-text')!;
+
+    this.activePowerupsRow = document.getElementById('active-powerups-row')!;
+    this.pillMagnet = document.getElementById('pill-magnet')!;
+    this.pillMagnetTime = document.getElementById('pill-magnet-time')!;
+    this.pillMagnetFill = document.getElementById('pill-magnet-fill')!;
+    this.pillTimeSlow = document.getElementById('pill-timeslow')!;
+    this.pillTimeSlowTime = document.getElementById('pill-timeslow-time')!;
+    this.pillTimeSlowFill = document.getElementById('pill-timeslow-fill')!;
+    this.pillCloak = document.getElementById('pill-cloak')!;
+    this.pillCloakTime = document.getElementById('pill-cloak-time')!;
+    this.pillCloakFill = document.getElementById('pill-cloak-fill')!;
+    this.pillTripleFreeze = document.getElementById('pill-triplefreeze')!;
+    this.pillTripleFreezeTime = document.getElementById('pill-triplefreeze-time')!;
+    this.pillTripleFreezeFill = document.getElementById('pill-triplefreeze-fill')!;
 
     this.dangerGlow = document.getElementById('danger-glow')!;
     this.shieldGlow = document.getElementById('shield-glow')!;
@@ -193,12 +252,17 @@ export class HudManager {
     document.getElementById('btn-levels-close-x')?.addEventListener('click', () => this.closeModals());
     document.getElementById('btn-visors-close')?.addEventListener('click', () => this.closeModals());
     document.getElementById('btn-visors-close-x')?.addEventListener('click', () => this.closeModals());
+    document.getElementById('btn-shop-close')?.addEventListener('click', () => this.closeModals());
+    document.getElementById('btn-shop-close-x')?.addEventListener('click', () => this.closeModals());
 
     this.levelsOverlay.addEventListener('click', (e) => {
       if (e.target === this.levelsOverlay) this.closeModals();
     });
     this.visorsOverlay.addEventListener('click', (e) => {
       if (e.target === this.visorsOverlay) this.closeModals();
+    });
+    this.shopOverlay.addEventListener('click', (e) => {
+      if (e.target === this.shopOverlay) this.closeModals();
     });
   }
 
@@ -210,21 +274,35 @@ export class HudManager {
     return !this.visorsOverlay.classList.contains('hidden');
   }
 
+  public get isShopOpen(): boolean {
+    return !this.shopOverlay.classList.contains('hidden');
+  }
+
   public openLevelsModal(progress: GameProgressState): void {
     this.visorsOverlay.classList.add('hidden');
+    this.shopOverlay.classList.add('hidden');
     this.renderLevelsGrid(progress);
     this.levelsOverlay.classList.remove('hidden');
   }
 
   public openVisorsModal(progress: GameProgressState): void {
     this.levelsOverlay.classList.add('hidden');
+    this.shopOverlay.classList.add('hidden');
     this.renderVisorsGrid(progress);
     this.visorsOverlay.classList.remove('hidden');
+  }
+
+  public openShopModal(progress: GameProgressState): void {
+    this.levelsOverlay.classList.add('hidden');
+    this.visorsOverlay.classList.add('hidden');
+    this.renderShopGrid(progress);
+    this.shopOverlay.classList.remove('hidden');
   }
 
   public closeModals(): void {
     this.levelsOverlay.classList.add('hidden');
     this.visorsOverlay.classList.add('hidden');
+    this.shopOverlay.classList.add('hidden');
   }
 
   public showScreen(mode: 'title' | 'playing' | 'paused' | 'victory'): void {
@@ -272,6 +350,7 @@ export class HudManager {
       `LEVEL ${meta.levelNumber} · ${meta.title.toUpperCase()}`;
     document.getElementById('title-tagline')!.textContent = meta.subtitle;
     document.getElementById('title-total-stars')!.textContent = `${totalStars} / ${maxStars}`;
+    document.getElementById('title-coins')!.textContent = String(progress.coins);
     document.getElementById('title-visor-name')!.textContent = visorDef.name;
     document.getElementById('title-trophy-badge')!.classList.toggle('hidden', !progress.bossTrophyEarned);
 
@@ -319,10 +398,64 @@ export class HudManager {
     }
   }
 
+  public renderShopGrid(progress: GameProgressState): void {
+    document.getElementById('shop-coins-balance')!.textContent = String(progress.coins);
+    const grid = document.getElementById('shop-grid')!;
+    grid.innerHTML = '';
+
+    for (const def of UPGRADE_DEFS) {
+      const lv = progress.upgrades[def.id];
+      const cost = getUpgradeCost(def.id, lv);
+      const isMaxed = cost === null;
+      const canAfford = cost !== null && progress.coins >= cost;
+
+      const card = document.createElement('div');
+      card.className = `shop-card ${isMaxed ? 'maxed' : canAfford ? 'affordable' : ''}`;
+      card.dataset.upgrade = def.id;
+
+      const pipsHtml = Array.from({ length: def.maxLevel }, (_, i) => {
+        return `<span class="shop-pip ${i < lv ? 'filled' : ''}"></span>`;
+      }).join('');
+
+      const nextPreviewHtml = isMaxed
+        ? `<div class="shop-stat-next maxed">✓ MAX POWER REACHED!</div>`
+        : `<div class="shop-stat-next">Next Lv ${lv + 1}: <strong>${def.statPreview(lv + 1)}</strong></div>`;
+
+      const btnHtml = isMaxed
+        ? `<button class="shop-buy-btn maxed" type="button" disabled>★ MAXED</button>`
+        : `<button class="shop-buy-btn ${canAfford ? 'can-buy' : 'cant-buy'}" type="button" ${canAfford ? '' : 'disabled'}>
+            BUY · 🪙 ${cost}
+          </button>`;
+
+      card.innerHTML = `
+        <div class="shop-card-top">
+          <span class="shop-card-icon">${def.icon}</span>
+          <span class="shop-level-badge">LV ${lv} / ${def.maxLevel}</span>
+        </div>
+        <div class="shop-card-name">${def.name}</div>
+        <p class="shop-card-desc">${def.shortDesc}</p>
+        <div class="shop-pips-row">${pipsHtml}</div>
+        <div class="shop-stat-current">Now: <strong>${def.statPreview(lv)}</strong></div>
+        ${nextPreviewHtml}
+        ${btnHtml}
+      `;
+
+      const btn = card.querySelector('.shop-buy-btn') as HTMLButtonElement;
+      if (canAfford && !isMaxed) {
+        btn.addEventListener('click', () => {
+          this.callbacks.onBuyUpgrade(def.id);
+        });
+      }
+
+      grid.appendChild(card);
+    }
+  }
+
   public renderLevelsGrid(progress: GameProgressState): void {
     const totalStars = getTotalStars(progress);
     const maxStars = getMaxPossibleStars();
     document.getElementById('levels-total-stars')!.textContent = `${totalStars} / ${maxStars}`;
+    document.getElementById('levels-coins')!.textContent = String(progress.coins);
 
     const grid = document.getElementById('levels-grid')!;
     grid.innerHTML = '';
@@ -440,6 +573,7 @@ export class HudManager {
     totalStars: number,
     aliensFrozen: number,
     bossStuns: number,
+    runCoinsCollected: number,
     summary: LevelWinSummary,
   ): void {
     const meta = getLevelMeta(levelNumber);
@@ -456,6 +590,10 @@ export class HudManager {
     document.getElementById('v-best-time')!.textContent = formatTime(rec.bestTime ?? timeSec);
     document.getElementById('v-stars')!.textContent = `${stars}/${totalStars}`;
     document.getElementById('v-frozen')!.textContent = String(aliensFrozen);
+
+    const totalRunCoins = runCoinsCollected + summary.bonusCoinsAwarded;
+    document.getElementById('v-coins')!.textContent =
+      `+${totalRunCoins} 🪙 (${summary.progress.coins} total)`;
 
     const bossStunCard = document.getElementById('v-boss-stuns-card')!;
     bossStunCard.classList.toggle('hidden', levelNumber !== 4);
@@ -474,23 +612,24 @@ export class HudManager {
       .getElementById('victory-boss-trophy')!
       .classList.toggle('hidden', levelNumber !== 4);
 
-    // Unlock notice for Next Level and/or newly unlocked Visor Color(s)
+    // Unlock notice for Next Level, Coin Bonus, and/or Visor Colors
     const noticeParts: string[] = [];
     if (summary.newlyUnlockedLevel) {
       const nextMeta = getLevelMeta(summary.newlyUnlockedLevel);
       noticeParts.push(`🔓 Unlocked Level ${nextMeta.levelNumber}: ${nextMeta.title}!`);
+    }
+    if (summary.firstClearBonus > 0) {
+      noticeParts.push(`🪙 First Clear +${summary.firstClearBonus} & Medal +${summary.medalCoinBonus} Bonus Coins!`);
+    } else {
+      noticeParts.push(`🪙 Medal Bonus +${summary.medalCoinBonus} Coins!`);
     }
     if (summary.newlyUnlockedVisors.length > 0) {
       const names = summary.newlyUnlockedVisors.map((v) => v.name).join(', ');
       noticeParts.push(`🎨 New Visor Unlocked: ${names}!`);
     }
     const noticeEl = document.getElementById('victory-unlock-notice')!;
-    if (noticeParts.length > 0) {
-      noticeEl.textContent = noticeParts.join(' · ');
-      noticeEl.classList.remove('hidden');
-    } else {
-      noticeEl.classList.add('hidden');
-    }
+    noticeEl.textContent = noticeParts.join(' · ');
+    noticeEl.classList.remove('hidden');
 
     document.getElementById('victory-medals-legend')!.innerHTML = `
       <span class="medal-chip gold">🥇 ≤ ${formatShortTarget(meta.medals.gold)}</span>
@@ -499,7 +638,7 @@ export class HudManager {
     `;
 
     const nextBtn = document.getElementById('btn-next-level')!;
-    if (levelNumber < 4) {
+    if (levelNumber < MAX_LEVEL_NUMBER) {
       const nextMeta = getLevelMeta((levelNumber + 1) as LevelNumber);
       nextBtn.textContent = `NEXT: LEVEL ${nextMeta.levelNumber} →`;
       nextBtn.classList.remove('hidden');
@@ -573,6 +712,7 @@ export class HudManager {
   public update(s: HudSnapshot): void {
     this.timerEl.textContent = formatTime(s.elapsedSec);
     this.starsEl.textContent = `${s.stars}/${s.totalStars}`;
+    this.coinsEl.textContent = String(s.coins);
     this.frozenEl.textContent = String(s.aliensFrozen);
     this.zoneEl.textContent = s.zoneLabel;
     this.distanceEl.textContent = `${Math.max(0, Math.round(s.distanceRemaining))}m TO ${s.goalLabel}`;
@@ -636,7 +776,31 @@ export class HudManager {
     // Freeze Ray cooldown
     const freezeReadyFrac = Math.max(0, Math.min(1, 1 - s.freezeCooldown / 0.72));
     this.freezeFill.style.width = `${Math.round(freezeReadyFrac * 100)}%`;
-    this.freezeState.textContent = freezeReadyFrac >= 0.99 ? 'READY' : 'CHARGING';
+    this.freezeState.textContent =
+      s.tripleFreezeCharges > 0
+        ? `3x WAVE (${s.tripleFreezeCharges})`
+        : freezeReadyFrac >= 0.99
+          ? 'READY'
+          : 'CHARGING';
+
+    // Armor Plating pips (visible whenever player upgraded Armor in Shop!)
+    if (s.maxArmorCharges > 0) {
+      this.badgeArmor.classList.remove('hidden');
+      this.badgeArmor.classList.toggle('active', s.armorCharges > 0);
+      this.badgeArmor.classList.toggle('inactive', s.armorCharges <= 0);
+      if (
+        s.armorCharges !== this.lastArmorRendered ||
+        s.maxArmorCharges !== this.lastMaxArmorRendered
+      ) {
+        this.lastArmorRendered = s.armorCharges;
+        this.lastMaxArmorRendered = s.maxArmorCharges;
+        this.badgeArmorPips.innerHTML = Array.from({ length: s.maxArmorCharges }, (_, i) => {
+          return `<span class="armor-pip ${i < s.armorCharges ? 'on' : 'off'}"></span>`;
+        }).join('');
+      }
+    } else {
+      this.badgeArmor.classList.add('hidden');
+    }
 
     // Shield badge & visor edge glow
     this.badgeShield.classList.toggle('active', s.hasShield);
@@ -657,6 +821,41 @@ export class HudManager {
       this.badgeSpeedText.textContent = `BOOST ${Math.ceil(s.manualBoostCooldown)}s`;
     }
     this.speedGlow.style.opacity = speedActive ? '0.9' : '0';
+
+    // 4 New Power-Up HUD Pills + Timer Bars + Visor Shimmers!
+    const magnetOn = s.magnetTimer > 0;
+    const timeSlowOn = s.timeSlowTimer > 0;
+    const cloakOn = s.cloakTimer > 0;
+    const tripleOn = s.tripleFreezeCharges > 0 && s.tripleFreezeTimer > 0;
+    const anySpecial = magnetOn || timeSlowOn || cloakOn || tripleOn;
+
+    this.activePowerupsRow.classList.toggle('hidden', !anySpecial);
+
+    this.pillMagnet.classList.toggle('hidden', !magnetOn);
+    if (magnetOn) {
+      this.pillMagnetTime.textContent = `${s.magnetTimer.toFixed(1)}s`;
+      this.pillMagnetFill.style.width = `${Math.min(100, (s.magnetTimer / s.magnetMax) * 100).toFixed(0)}%`;
+    }
+
+    this.pillTimeSlow.classList.toggle('hidden', !timeSlowOn);
+    if (timeSlowOn) {
+      this.pillTimeSlowTime.textContent = `${s.timeSlowTimer.toFixed(1)}s`;
+      this.pillTimeSlowFill.style.width = `${Math.min(100, (s.timeSlowTimer / s.timeSlowMax) * 100).toFixed(0)}%`;
+    }
+    this.timeSlowGlow.style.opacity = timeSlowOn ? '0.88' : '0';
+
+    this.pillCloak.classList.toggle('hidden', !cloakOn);
+    if (cloakOn) {
+      this.pillCloakTime.textContent = `${s.cloakTimer.toFixed(1)}s`;
+      this.pillCloakFill.style.width = `${Math.min(100, (s.cloakTimer / s.cloakMax) * 100).toFixed(0)}%`;
+    }
+    this.cloakGlow.style.opacity = cloakOn ? '0.85' : '0';
+
+    this.pillTripleFreeze.classList.toggle('hidden', !tripleOn);
+    if (tripleOn) {
+      this.pillTripleFreezeTime.textContent = `${s.tripleFreezeCharges}x · ${s.tripleFreezeTimer.toFixed(0)}s`;
+      this.pillTripleFreezeFill.style.width = `${Math.min(100, (s.tripleFreezeCharges / 3) * 100).toFixed(0)}%`;
+    }
 
     // Danger glow & rear-view mirror danger border
     this.dangerGlow.style.opacity =

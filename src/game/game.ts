@@ -9,18 +9,23 @@ import { InputController } from './input';
 import { PlayerController } from './player';
 import { RoverController } from './rover';
 import {
+  addCoinsInProgress,
   applyVisorThemeToDocument,
+  getUpgradeModifiers,
   loadProgress,
+  MAX_LEVEL_NUMBER,
+  purchaseUpgradeInProgress,
   recordLevelWin,
   selectLevelInProgress,
   selectVisorInProgress,
   type GameProgressState,
   type LevelNumber,
+  type UpgradeId,
   type VisorColorId,
 } from './progress';
 import { RearViewMirror } from './rearMirror';
 import { buildLevelByNumber, disposeLevelObjectTree } from '../levels/index';
-import type { BuiltLevel } from '../levels/types';
+import type { BuiltLevel, PowerUpKind } from '../levels/types';
 import { HudManager } from '../ui/hud';
 import { HowToPlayModal, TutorialCoach, type TutorialStatusSnapshot } from '../ui/tutorial';
 
@@ -35,14 +40,25 @@ export interface GameDebugSnapshot {
   roverDriftCharge: number;
   roverDrifting: boolean;
   playerPos: { x: number; y: number; z: number };
+  finishBarrierZ: number;
   yaw: number;
   pitch: number;
   jetpackFuel: number;
   hasShield: boolean;
+  armorCharges: number;
+  maxArmorCharges: number;
   speedBoostTimer: number;
+  magnetTimer: number;
+  timeSlowTimer: number;
+  cloakTimer: number;
+  tripleFreezeCharges: number;
   stars: number;
   totalStars: number;
+  coins: number;
+  runCoinsCollected: number;
   aliensFrozen: number;
+  activeMeteors: number;
+  activeBolts: number;
   bossActive: boolean;
   bossWeakSpotOpen: boolean;
   bossFrozen: boolean;
@@ -58,6 +74,11 @@ export interface GameDebugSnapshot {
   howToPlayMode: 'desktop' | 'tablet';
   progress: GameProgressState;
 }
+
+const MAGNET_DURATION = 8.0;
+const TIMESLOW_DURATION = 4.5;
+const CLOAK_DURATION = 6.0;
+const TRIPLE_FREEZE_DURATION = 12.0;
 
 export class MoonDashGame {
   private readonly renderer: THREE.WebGLRenderer;
@@ -83,10 +104,12 @@ export class MoonDashGame {
 
   private state: GameState = 'title';
   private simTime = 0;
+  private hazardTime = 0;
   private runElapsed = 0;
   private victoryElapsed = 0;
   private aliensFrozenCount = 0;
   private bossStunsCount = 0;
+  private runCoinsCollected = 0;
   private activeCheckpointIndex = 0;
   private currentSpawn = new THREE.Vector3();
   private lastZoneName = '';
@@ -94,10 +117,26 @@ export class MoonDashGame {
   private lastWarningBoopTime = -10;
   private lastDroneBuzzTime = -10;
   private lastRechargeChimeTime = -10;
+  private lastBouncePadTime = -10;
+  private lastWarpTime = -10;
+  private lastBarrierBumpTime = -10;
   private lastFrameMs = 0;
   private dangerAmount = 0;
+  private cameraShake = 0;
   private inRoverMode = false;
   private spawnInRoverAtCheckpoint = false;
+
+  // 4 New Power-Up active state
+  private magnetTimer = 0;
+  private timeSlowTimer = 0;
+  private cloakTimer = 0;
+  private tripleFreezeTimer = 0;
+  private tripleFreezeCharges = 0;
+
+  // One-time contextual coach flags per session
+  private seenBounceCoach = false;
+  private seenMeteorCoach = false;
+  private seenWarpCoach = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
@@ -129,6 +168,7 @@ export class MoonDashGame {
     this.sfx = new SfxEngine();
     this.progress = loadProgress();
     applyVisorThemeToDocument(this.progress.selectedVisorId);
+    this.syncUpgradesToControllers(true);
 
     this.hud = new HudManager({
       onSelectLevel: (levelNum) => {
@@ -151,6 +191,10 @@ export class MoonDashGame {
         this.hud.refreshTitleScreen(this.progress);
         this.hud.renderVisorsGrid(this.progress);
       },
+      onBuyUpgrade: (upgradeId) => {
+        this.sfx.unlock();
+        this.buyUpgrade(upgradeId);
+      },
     });
 
     this.tutorial = new TutorialCoach({
@@ -159,7 +203,7 @@ export class MoonDashGame {
         this.sfx.playTutorialComplete();
         this.hud.showBanner(
           "YOU'RE READY! GO ESCAPE! 🚀",
-          'Grab Shields & Stars and dash to the green Escape Airlock!',
+          'Grab Shields, Coins & Stars and dash to the green Escape Airlock!',
           'good',
           3200,
         );
@@ -223,6 +267,30 @@ export class MoonDashGame {
     requestAnimationFrame((t) => this.loop(t));
   }
 
+  private syncUpgradesToControllers(refillArmor: boolean): void {
+    const mods = getUpgradeModifiers(this.progress.upgrades);
+    this.player.applyUpgrades(
+      mods.armorCharges,
+      mods.jetpackCapacityMult,
+      mods.jetpackRegenMult,
+      mods.speedMult,
+      refillArmor,
+    );
+    this.rover.applyUpgrades(mods.armorCharges, mods.speedMult, refillArmor);
+  }
+
+  private buyUpgrade(upgradeId: UpgradeId): boolean {
+    const res = purchaseUpgradeInProgress(upgradeId);
+    if (!res.success) return false;
+    this.progress = res.progress;
+    this.syncUpgradesToControllers(true);
+    this.sfx.playShopPurchase();
+    this.hud.refreshTitleScreen(this.progress);
+    this.hud.renderShopGrid(this.progress);
+    this.hud.renderLevelsGrid(this.progress);
+    return true;
+  }
+
   private unloadCurrentLevel(): void {
     if (this.level) {
       this.scene.remove(this.level.group);
@@ -257,7 +325,11 @@ export class MoonDashGame {
     this.aliens = new AlienManager(this.level.alienSpawns);
     this.scene.add(this.aliens.group);
 
-    this.pickups = new PickupManager(this.level.starSpawns, this.level.powerUpSpawns);
+    this.pickups = new PickupManager(
+      this.level.starSpawns,
+      this.level.powerUpSpawns,
+      this.level.coinSpawns,
+    );
     this.scene.add(this.pickups.group);
 
     if (this.level.bossConfig) {
@@ -285,6 +357,21 @@ export class MoonDashGame {
     document.getElementById('btn-title-levels')!.addEventListener('click', () => {
       this.sfx.unlock();
       this.hud.openLevelsModal(this.progress);
+    });
+
+    document.getElementById('btn-title-shop')!.addEventListener('click', () => {
+      this.sfx.unlock();
+      this.hud.openShopModal(this.progress);
+    });
+
+    document.getElementById('btn-levels-shop')!.addEventListener('click', () => {
+      this.sfx.unlock();
+      this.hud.openShopModal(this.progress);
+    });
+
+    document.getElementById('btn-victory-shop')!.addEventListener('click', () => {
+      this.sfx.unlock();
+      this.hud.openShopModal(this.progress);
     });
 
     document.getElementById('btn-title-visors')!.addEventListener('click', () => {
@@ -319,7 +406,7 @@ export class MoonDashGame {
 
     document.getElementById('btn-next-level')!.addEventListener('click', () => {
       this.sfx.unlock();
-      if (this.activeLevelNumber < 4) {
+      if (this.activeLevelNumber < MAX_LEVEL_NUMBER) {
         const nextNum = (this.activeLevelNumber + 1) as LevelNumber;
         this.progress = selectLevelInProgress(nextNum);
         this.loadLevel(nextNum);
@@ -378,15 +465,26 @@ export class MoonDashGame {
 
   public startNewRun(forceTutorial = false): void {
     this.hud.closeModals();
+    this.progress = loadProgress();
+    this.syncUpgradesToControllers(true);
+
     this.runElapsed = 0;
     this.victoryElapsed = 0;
     this.aliensFrozenCount = 0;
     this.bossStunsCount = 0;
+    this.runCoinsCollected = 0;
     this.activeCheckpointIndex = 0;
     this.currentSpawn.copy(this.level.startSpawn);
     this.lastZoneName = this.level.zones[0].name;
     this.respawnFreezeTimer = 0;
     this.dangerAmount = 0;
+    this.cameraShake = 0;
+    this.magnetTimer = 0;
+    this.timeSlowTimer = 0;
+    this.cloakTimer = 0;
+    this.tripleFreezeTimer = 0;
+    this.tripleFreezeCharges = 0;
+
     this.inRoverMode = this.level.mode === 'rover';
     this.spawnInRoverAtCheckpoint = this.inRoverMode;
     this.hud.setRoverHudMode(this.inRoverMode);
@@ -394,6 +492,9 @@ export class MoonDashGame {
     for (const cp of this.level.checkpoints) {
       cp.reached = false;
       cp.setActivated(false);
+    }
+    if (this.level.breakableBarricades) {
+      for (const bar of this.level.breakableBarricades) bar.reset();
     }
 
     this.player.resetTo(this.currentSpawn, false);
@@ -415,7 +516,31 @@ export class MoonDashGame {
     }
 
     this.setPlayingState();
-    if (this.inRoverMode) {
+    if (this.activeLevelNumber === 5) {
+      this.sfx.playBouncePadBoing();
+      this.hud.showBanner(
+        'BOUNCY BUBBLE SPEEDWAY 🫧',
+        'Hit glowing Spring Bounce Pads, freeze Bouncy Jellies & reach the Rover Hangar!',
+        'good',
+        3400,
+      );
+    } else if (this.activeLevelNumber === 6) {
+      this.sfx.playRoverEngage();
+      this.hud.showBanner(
+        'METEOR STORM HIGHWAY ☄️🚙',
+        'Dodge glowing Meteor Target Rings · Smash barricades at Turbo/Drift speed!',
+        'warn',
+        3500,
+      );
+    } else if (this.activeLevelNumber === 7) {
+      this.sfx.playWarpWhoosh();
+      this.hud.showBanner(
+        'WARP MAZE & ROVER GAUNTLET 🌀',
+        'Step into color-coded Warp Portals · Use Invisibility Cloak or Freeze Turrets!',
+        'info',
+        3500,
+      );
+    } else if (this.inRoverMode) {
       this.sfx.playRoverEngage();
       const roverSub = this.input.touchUiEnabled
         ? 'Push Stick UP/DOWN to Drive & Reverse · Hold DRIFT on turns!'
@@ -439,7 +564,7 @@ export class MoonDashGame {
       this.sfx.playAlienWakeup();
       this.hud.showBanner(
         'WAKE UP! ESCAPE THE ALIENS!',
-        'Follow the neon arrows · Check the Rear Cam!',
+        'Follow the neon arrows · Grab Gold Coins & check the Rear Cam!',
         'warn',
         2900,
       );
@@ -459,7 +584,14 @@ export class MoonDashGame {
   }
 
   private togglePause(): void {
-    if (this.howToPlay.isOpen || this.hud.isLevelsOpen || this.hud.isVisorsOpen) return;
+    if (
+      this.howToPlay.isOpen ||
+      this.hud.isLevelsOpen ||
+      this.hud.isVisorsOpen ||
+      this.hud.isShopOpen
+    ) {
+      return;
+    }
     if (this.state === 'playing') {
       this.state = 'paused';
       this.sfx.stopContinuousLoops();
@@ -525,6 +657,7 @@ export class MoonDashGame {
       this.pickups.totalStars,
       this.aliensFrozenCount,
       this.bossStunsCount,
+      this.runCoinsCollected,
       summary,
     );
     this.hud.showScreen('victory');
@@ -541,12 +674,79 @@ export class MoonDashGame {
     return this.inRoverMode ? this.rover.position : this.player.position;
   }
 
+  private grantPowerUp(kind: PowerUpKind, position: THREE.Vector3): void {
+    if (kind === 'shield') {
+      if (this.inRoverMode) this.rover.hasShield = true;
+      else this.player.hasShield = true;
+      this.sfx.playShieldPickup();
+      this.vfx.spawnRingWave(position, '#2cf4ff', 4.5);
+      this.hud.showBanner(
+        'NEON SHIELD ACTIVE! 💠',
+        'Blocks one alien bump, turret bolt, meteor, or laser hit!',
+        'good',
+        1800,
+      );
+    } else if (kind === 'speed') {
+      if (this.inRoverMode) this.rover.activateSpeedBoost(4.2, true);
+      else this.player.activateSpeedBoost(4.5, true);
+      this.sfx.playSpeedBoost();
+      this.vfx.spawnRingWave(position, '#66ff44', 5.0);
+      this.tutorial.notifyBoostActivated();
+      this.hud.showBanner(
+        this.inRoverMode ? 'TURBO CELL BOOST! ⚡' : 'SPEED BOOTS TURBO! ⚡',
+        this.inRoverMode ? 'Super rover speed engaged!' : 'Super sprint engaged!',
+        'good',
+        1800,
+      );
+    } else if (kind === 'magnet') {
+      this.magnetTimer = MAGNET_DURATION;
+      this.sfx.playMagnetPulse();
+      this.vfx.spawnRingWave(position, '#ff4275', 6.5);
+      this.hud.showBanner(
+        'STAR MAGNET ACTIVE! 🧲',
+        'Pulls nearby Moon Stars & Gold Coins right to you for 8s!',
+        'good',
+        2000,
+      );
+    } else if (kind === 'timeslow') {
+      this.timeSlowTimer = TIMESLOW_DURATION;
+      this.sfx.playTimeSlowStart();
+      this.vfx.spawnRingWave(position, '#b86bff', 7.5);
+      this.hud.showBanner(
+        'TIME-SLOW ORB! ⏱',
+        'Lasers, meteors, turrets & aliens slowed to 40% speed!',
+        'info',
+        2000,
+      );
+    } else if (kind === 'cloak') {
+      this.cloakTimer = CLOAK_DURATION;
+      this.sfx.playCloakShimmer();
+      this.vfx.spawnRingWave(position, '#a8e8ff', 6.0);
+      this.hud.showBanner(
+        'INVISIBILITY CLOAK! 👻',
+        'Laser Turrets & Spotlight Patrols cannot detect you for 6s!',
+        'info',
+        2100,
+      );
+    } else if (kind === 'triplefreeze') {
+      this.tripleFreezeCharges = 3;
+      this.tripleFreezeTimer = TRIPLE_FREEZE_DURATION;
+      this.sfx.playTripleFreezeWave();
+      this.vfx.spawnRingWave(position, '#38f8ff', 6.8);
+      this.hud.showBanner(
+        'TRIPLE FREEZE WAVE! ❄❄❄',
+        'Next 3 Freeze shots unleash a wide 3-beam frost wave!',
+        'good',
+        2200,
+      );
+    }
+  }
+
   private fireFreezeRay(): void {
     const canFire = this.inRoverMode ? this.rover.canFireFreeze() : this.player.canFireFreeze();
     if (this.state !== 'playing' || !canFire) return;
     if (this.inRoverMode) this.rover.consumeFreezeShot();
     else this.player.consumeFreezeShot();
-    this.sfx.playFreezeZap();
     this.hud.triggerCrosshairKick();
     this.tutorial.notifyFreezeFired();
 
@@ -562,17 +762,61 @@ export class MoonDashGame {
       .addScaledVector(right, 0.32)
       .add(new THREE.Vector3(0, -0.22, 0));
 
+    // Empowered TRIPLE FREEZE WAVE (3-beam wide frost fan freezes entire pack!)
+    if (this.tripleFreezeCharges > 0 && this.tripleFreezeTimer > 0) {
+      this.tripleFreezeCharges -= 1;
+      if (this.tripleFreezeCharges <= 0) {
+        this.tripleFreezeTimer = 0;
+      }
+      this.sfx.playTripleFreezeWave();
+      this.vfx.spawnTripleFreezeWave(muzzle, dir, 48);
+
+      const hits = this.aliens.findTripleFreezeTargets(origin, dir, 64);
+      let newlyFrozenTotal = 0;
+      for (const a of hits) {
+        const dur = a.spec.kind === 'turret' ? 5.2 : 4.6;
+        if (a.freeze(dur)) {
+          newlyFrozenTotal += 1;
+          this.aliensFrozenCount += 1;
+        }
+        this.vfx.spawnBurst(a.aimCenter, '#8ffcff', 14, 7.5, 4);
+      }
+      if (newlyFrozenTotal > 0) {
+        this.sfx.playAlienFrozen();
+        this.hud.showBanner(
+          `TRIPLE WAVE FROZE ${newlyFrozenTotal}! ❄❄❄`,
+          `${this.tripleFreezeCharges} Triple Freeze shots left!`,
+          'good',
+          1700,
+        );
+      }
+      return;
+    }
+
+    this.sfx.playFreezeZap();
+
     const hitAlien = this.aliens.findFreezeTarget(origin, dir, 56);
     if (hitAlien) {
       const targetPoint = hitAlien.aimCenter;
       this.vfx.spawnFreezeBeam(muzzle, targetPoint);
-      const newlyFrozen = hitAlien.freeze(4.2);
+      const dur = hitAlien.spec.kind === 'turret' ? 5.2 : 4.2;
+      const newlyFrozen = hitAlien.freeze(dur);
       this.sfx.playAlienFrozen();
       if (newlyFrozen) {
         this.aliensFrozenCount += 1;
+        const label =
+          hitAlien.spec.kind === 'turret'
+            ? 'TURRET ICED SHUT! ❄'
+            : hitAlien.spec.kind === 'meteor-drone'
+              ? 'METEOR DRONE FROZEN! ❄'
+              : hitAlien.spec.kind === 'jelly'
+                ? 'JELLY ALIEN FROZEN! ❄'
+                : hitAlien.spec.kind === 'drone'
+                  ? 'DRONE FROZEN! ❄'
+                  : 'ALIEN FROZEN! ❄';
         this.hud.showBanner(
-          hitAlien.spec.kind === 'drone' ? 'DRONE FROZEN! ❄' : 'ALIEN FROZEN! ❄',
-          '4 seconds of solid neon ice!',
+          label,
+          hitAlien.spec.kind === 'turret' ? 'Disabled for 5 seconds!' : '4 seconds of solid neon ice!',
           'info',
           1400,
         );
@@ -630,13 +874,15 @@ export class MoonDashGame {
   }
 
   private handleHazardHit(
-    source: 'alien' | 'laser' | 'crater',
+    source: 'alien' | 'laser' | 'crater' | 'turret' | 'meteor',
     alienRef?: ReturnType<AlienManager['aliens']['at']>,
   ): void {
     const invuln = this.inRoverMode ? this.rover.invulnTimer : this.player.invulnTimer;
     const hasShield = this.inRoverMode ? this.rover.hasShield : this.player.hasShield;
+    const armor = this.inRoverMode ? this.rover.armorCharges : this.player.armorCharges;
     if (source !== 'crater' && invuln > 0) return;
 
+    // 1. Shield pickup absorbs first!
     if (source !== 'crater' && hasShield) {
       if (this.inRoverMode) {
         this.rover.hasShield = false;
@@ -661,10 +907,46 @@ export class MoonDashGame {
       if (alienRef) {
         alienRef.knockbackFrom(this.activeControllerPos, 11.5);
       }
-      this.hud.showBanner('SHIELD BLOCKED IT! 🛡', 'Keep dashing forward!', 'good', 1500);
+      this.hud.showBanner('SHIELD BLOCKED IT! 💠', 'Keep dashing forward!', 'good', 1500);
       return;
     }
 
+    // 2. Shop Armor Plating absorbs hit next with metallic clink & brief invuln!
+    if (source !== 'crater' && armor > 0) {
+      if (this.inRoverMode) {
+        this.rover.armorCharges -= 1;
+        this.rover.invulnTimer = 1.5;
+      } else {
+        this.player.armorCharges -= 1;
+        this.player.invulnTimer = 1.5;
+      }
+      const left = this.inRoverMode ? this.rover.armorCharges : this.player.armorCharges;
+      this.sfx.playArmorHit();
+      this.vfx.spawnRingWave(
+        this.activeControllerPos.clone().add(new THREE.Vector3(0, 1.1, 0)),
+        '#ffcf33',
+        6.2,
+      );
+      this.vfx.spawnBurst(
+        this.activeControllerPos.clone().add(new THREE.Vector3(0, 1.1, 0)),
+        '#ffe052',
+        16,
+        8,
+        5,
+      );
+      if (alienRef) {
+        alienRef.knockbackFrom(this.activeControllerPos, 11.0);
+      }
+      this.hud.showBanner(
+        `ARMOR BLOCKED HIT! 🛡 (${left} LEFT)`,
+        'Recharges at every Checkpoint!',
+        'good',
+        1550,
+      );
+      return;
+    }
+
+    // 3. Instant friendly checkpoint respawn (recharges Armor!)
     this.sfx.playRespawnBoing();
     this.sfx.stopContinuousLoops();
     this.hud.triggerRespawnFlash();
@@ -689,21 +971,47 @@ export class MoonDashGame {
       this.activeCheckpointIndex === 0
         ? 'START PAD'
         : `CHECKPOINT ${this.activeCheckpointIndex}`;
-    const reasonText = this.inRoverMode
-      ? source === 'crater'
-        ? 'Hit the orange ramps at full speed to soar over fissures!'
-        : 'Zap chasing drones with Freeze Ray [Click / F]!'
-      : source === 'crater'
-        ? 'Watch those glowing craters! Hold Space for Jetpack!'
-        : source === 'laser'
-          ? 'Time the laser gate or jetpack over!'
-          : 'Blast aliens with Freeze Ray [Click / F]!';
+    const reasonText =
+      source === 'meteor'
+        ? 'Steer around glowing red Meteor Target Rings or use Time-Slow!'
+        : source === 'turret'
+          ? 'Freeze Laser Turrets [Click / F] or slip past with Invisibility Cloak!'
+          : this.inRoverMode
+            ? source === 'crater'
+              ? 'Hit the glowing ramps at full speed to soar over fissures!'
+              : 'Zap chasing drones with Freeze Ray [Click / F]!'
+            : source === 'crater'
+              ? 'Watch those glowing craters! Hold Space for Jetpack!'
+              : source === 'laser'
+                ? 'Time the laser gate or jetpack over!'
+                : 'Blast aliens with Freeze Ray [Click / F]!';
 
     this.hud.showBanner(`BOING! BACK TO ${cpName}`, reasonText, 'warn', 1750);
   }
 
   private updatePlaying(dt: number): void {
     this.runElapsed += dt;
+
+    // Tick 4 New Power-Up timers!
+    if (this.magnetTimer > 0) this.magnetTimer = Math.max(0, this.magnetTimer - dt);
+    if (this.cloakTimer > 0) this.cloakTimer = Math.max(0, this.cloakTimer - dt);
+    if (this.tripleFreezeTimer > 0) {
+      this.tripleFreezeTimer = Math.max(0, this.tripleFreezeTimer - dt);
+      if (this.tripleFreezeTimer <= 0) this.tripleFreezeCharges = 0;
+    }
+    const wasTimeSlow = this.timeSlowTimer > 0;
+    if (this.timeSlowTimer > 0) {
+      this.timeSlowTimer = Math.max(0, this.timeSlowTimer - dt);
+      if (wasTimeSlow && this.timeSlowTimer <= 0) {
+        this.sfx.playTimeSlowEnd();
+      }
+    }
+    const timeScale = this.timeSlowTimer > 0 ? 0.4 : 1.0;
+    this.hazardTime += dt * timeScale;
+
+    if (this.cameraShake > 0) {
+      this.cameraShake = Math.max(0, this.cameraShake - dt * 2.4);
+    }
 
     const centerXFn = this.level.trackCenterXAtZ ?? (() => 0);
     const craterKillFn = this.level.getCraterKillY ?? ((z: number) => (z < -430 ? -15.5 : -7.5));
@@ -747,6 +1055,7 @@ export class MoonDashGame {
         this.level.trackHalfWidthAtZ,
         craterKillFn,
         this.simTime,
+        this.level.finishBarrierZ,
       );
 
       if (rEvents.jumped) this.sfx.playJump();
@@ -778,6 +1087,15 @@ export class MoonDashGame {
       if (rEvents.drifting) {
         this.vfx.emitDriftSparks(dt, this.rover.position, this.rover.headingYaw, this.rover.driftCharge);
       }
+      if (rEvents.hitFinishBarrier && this.simTime - this.lastBarrierBumpTime > 0.6) {
+        this.lastBarrierBumpTime = this.simTime;
+        this.sfx.playBarrierBump();
+        this.vfx.spawnRingWave(
+          this.rover.position.clone().add(new THREE.Vector3(0, 1.4, -1.0)),
+          '#2cf4ff',
+          7.0,
+        );
+      }
 
       this.sfx.setJetpackThruster(false);
       this.sfx.setRoverEngine(true, Math.abs(this.rover.forwardSpeed) / 30, rEvents.drifting);
@@ -805,6 +1123,7 @@ export class MoonDashGame {
         this.simTime,
         centerXFn,
         craterKillFn,
+        this.level.finishBarrierZ,
       );
 
       const movedDist = Math.hypot(this.player.position.x - prevX, this.player.position.z - prevZ);
@@ -827,6 +1146,15 @@ export class MoonDashGame {
           5.2,
         );
       }
+      if (pEvents.hitFinishBarrier && this.simTime - this.lastBarrierBumpTime > 0.6) {
+        this.lastBarrierBumpTime = this.simTime;
+        this.sfx.playBarrierBump();
+        this.vfx.spawnRingWave(
+          this.player.position.clone().add(new THREE.Vector3(0, 1.2, -0.8)),
+          '#2cf4ff',
+          5.5,
+        );
+      }
 
       this.sfx.setRoverEngine(false, 0, false);
       this.sfx.setJetpackThruster(pEvents.jetpackActive);
@@ -844,12 +1172,127 @@ export class MoonDashGame {
     const activeHeight = this.inRoverMode ? this.rover.eyeHeight : this.player.eyeHeight;
     const activeRadius = this.inRoverMode ? this.rover.radius : this.player.radius;
 
-    this.level.update(this.simTime, dt);
+    // Level hazards & moving elements use hazardTime (slowed to 40% during Time-Slow Orb!)
+    this.level.update(this.hazardTime, dt * timeScale);
 
     // Moving Crystal Walls collision (Level 3)
     if (this.level.movingWalls) {
       for (const wall of this.level.movingWalls) {
         wall.resolveCollision(activePos, activeHeight, activeRadius);
+      }
+    }
+
+    // Spring Bounce Pads (Level 5!)
+    if (this.level.bouncePads && this.simTime - this.lastBouncePadTime > 0.4) {
+      for (const bp of this.level.bouncePads) {
+        const dXZ = Math.hypot(activePos.x - bp.x, activePos.z - bp.z);
+        const dY = Math.abs(activePos.y - bp.y);
+        if (dXZ <= bp.radius + activeRadius * 0.5 && dY < 1.5) {
+          this.lastBouncePadTime = this.simTime;
+          if (this.inRoverMode) {
+            this.rover.velocity.y = bp.bouncePower;
+            this.rover.grounded = false;
+          } else {
+            this.player.velocity.y = bp.bouncePower;
+            if (bp.forwardBoost) {
+              this.player.velocity.z = Math.min(this.player.velocity.z, -bp.forwardBoost);
+            }
+            this.player.grounded = false;
+            this.player.jetpackFuel = Math.min(1, this.player.jetpackFuel + 0.45);
+          }
+          this.sfx.playBouncePadBoing();
+          this.vfx.spawnRingWave(new THREE.Vector3(bp.x, bp.y + 0.8, bp.z), '#5effd8', 6.2);
+          if (!this.seenBounceCoach) {
+            this.seenBounceCoach = true;
+            this.hud.showBanner(
+              'BOING! SPRING BOUNCE PAD! 🫧',
+              'Hold Space in mid-air to glide even further with Jetpack!',
+              'good',
+              1800,
+            );
+          }
+          break;
+        }
+      }
+    }
+
+    // Color-Coded Warp Portals / Teleporters (Level 7!)
+    if (this.level.warpPortals && this.simTime - this.lastWarpTime > 0.9) {
+      for (const portal of this.level.warpPortals) {
+        const dXZ = Math.hypot(activePos.x - portal.position.x, activePos.z - portal.position.z);
+        const dY = Math.abs(activePos.y - portal.position.y);
+        if (dXZ <= portal.radius && dY < 2.8) {
+          this.lastWarpTime = this.simTime;
+          if (this.inRoverMode) {
+            this.rover.position.copy(portal.targetPosition);
+            if (portal.targetYaw !== undefined) this.rover.headingYaw = portal.targetYaw;
+          } else {
+            this.player.position.copy(portal.targetPosition);
+            this.player.velocity.y = Math.max(0, this.player.velocity.y);
+            if (portal.targetYaw !== undefined) this.player.yaw = portal.targetYaw;
+          }
+          this.sfx.playWarpWhoosh();
+          this.hud.triggerRespawnFlash();
+          this.vfx.spawnRingWave(portal.targetPosition.clone().add(new THREE.Vector3(0, 1.5, 0)), portal.color, 7.5);
+          this.vfx.spawnBurst(portal.targetPosition.clone().add(new THREE.Vector3(0, 1.5, 0)), portal.color, 20, 9, 3);
+          this.hud.showBanner(
+            `${portal.label} TELEPORT! 🌀`,
+            this.seenWarpCoach ? 'Warped cleanly across the station!' : 'Matched color portals warp you across chasms!',
+            'info',
+            1800,
+          );
+          this.seenWarpCoach = true;
+          break;
+        }
+      }
+    }
+
+    // Breakable Neon Barricades (Levels 6 & 7!)
+    if (this.level.breakableBarricades) {
+      for (const bar of this.level.breakableBarricades) {
+        if (bar.broken) continue;
+        if (
+          Math.abs(activePos.z - bar.z) < activeRadius + 0.65 &&
+          Math.abs(activePos.x - bar.x) < bar.halfW + activeRadius * 0.6 &&
+          activePos.y < bar.y + bar.height
+        ) {
+          const canSmash = this.inRoverMode
+            ? this.rover.speedBoostTimer > 0 || this.rover.isDrifting || this.rover.forwardSpeed >= 24
+            : this.player.speedBoostTimer > 0;
+          if (canSmash) {
+            bar.smash();
+            this.cameraShake = Math.max(this.cameraShake, 0.35);
+            this.sfx.playBarricadeSmash();
+            this.vfx.spawnBurst(
+              new THREE.Vector3(bar.x, bar.y + 1.4, bar.z),
+              '#ffbe2e',
+              26,
+              11,
+              8,
+            );
+            this.vfx.spawnRingWave(new THREE.Vector3(bar.x, bar.y + 1.0, bar.z), '#ff3de8', 6.5);
+            // Bonus +3 Coins for smashing a barricade!
+            this.runCoinsCollected += 3;
+            this.progress = addCoinsInProgress(3);
+            this.hud.showBanner('BARRICADE SMASH! 💥 +3 🪙', 'Turbo power smashed right through!', 'good', 1350);
+          } else {
+            // Smooth bounce back if hitting slowly without boost
+            if (this.inRoverMode) {
+              this.rover.position.z = bar.z + activeRadius + 0.7;
+              this.rover.forwardSpeed = Math.min(this.rover.forwardSpeed, 4);
+            } else {
+              this.player.position.z = bar.z + activeRadius + 0.7;
+              this.player.velocity.z = Math.max(0, this.player.velocity.z);
+            }
+            this.sfx.playBarrierBump();
+            this.hud.showBanner(
+              'SMASH BARRICADES WITH BOOST! ⚡',
+              'Hit Turbo Boost [B], Drift Boost, or steer around!',
+              'info',
+              1400,
+            );
+          }
+        }
       }
     }
 
@@ -878,28 +1321,61 @@ export class MoonDashGame {
 
     const alienRes = this.aliens.update(
       dt,
-      this.simTime,
+      this.hazardTime,
       activePos,
       this.level.getApproxFloorY,
       this.level.trackHalfWidthAtZ,
       centerXFn,
       this.level.obstacles,
       this.level.goalPosition.z,
+      timeScale,
+      this.cloakTimer > 0,
     );
 
     if (alienRes.unfrozeCount > 0) {
       this.sfx.playAlienUnfreeze();
     }
+    if (alienRes.turretFiredNow) {
+      this.sfx.playTurretFire();
+    }
+    if (alienRes.meteorDroppedNow) {
+      this.sfx.playMeteorWhistle();
+      if (!this.seenMeteorCoach) {
+        this.seenMeteorCoach = true;
+        this.hud.showBanner(
+          'METEOR DRONE DROP! ☄️',
+          'Steer around glowing red target rings or freeze the drone!',
+          'warn',
+          1900,
+        );
+      }
+    }
+    if (alienRes.meteorImpactedPositions.length > 0) {
+      this.sfx.playMeteorImpact();
+      this.cameraShake = Math.max(this.cameraShake, 0.42);
+      for (const imp of alienRes.meteorImpactedPositions) {
+        this.vfx.spawnRingWave(imp.clone().add(new THREE.Vector3(0, 0.3, 0)), '#ff6e26', 6.8);
+        this.vfx.spawnBurst(imp.clone().add(new THREE.Vector3(0, 0.8, 0)), '#ffbe2e', 18, 9.5, 9);
+      }
+    }
     if (alienRes.spotlightTriggeredNow) {
       this.sfx.playSpotlightAlert();
       this.hud.showBanner(
         'SPOTTED BY PATROL! 🚨',
-        'Hide behind crystal pillars or blast with Freeze Ray!',
+        'Hide behind pillars, use Cloak, or blast with Freeze Ray!',
         'warn',
         1600,
       );
     }
 
+    if (alienRes.hitByProjectile) {
+      this.handleHazardHit('turret');
+      return;
+    }
+    if (alienRes.hitByMeteor) {
+      this.handleHazardHit('meteor');
+      return;
+    }
     if (alienRes.caughtPlayer && alienRes.caughtByAlien) {
       this.handleHazardHit('alien', alienRes.caughtByAlien);
       return;
@@ -907,7 +1383,7 @@ export class MoonDashGame {
 
     this.dangerAmount = THREE.MathUtils.clamp((17 - alienRes.closestDangerDist) / 13, 0, 1);
 
-    // Level 4 Phase 1 -> Phase 2 Rover Hangar seamless transition!
+    // Hybrid Levels (4, 5, 7): Phase 1 -> Phase 2 Rover Hangar seamless transition!
     if (
       this.level.mode === 'hybrid' &&
       !this.inRoverMode &&
@@ -916,7 +1392,8 @@ export class MoonDashGame {
     ) {
       this.inRoverMode = true;
       this.spawnInRoverAtCheckpoint = true;
-      const hangarSpawn = this.level.roverHangarSpawn ?? new THREE.Vector3(0, 0.1, this.level.roverHangarZ - 4);
+      const hangarSpawn =
+        this.level.roverHangarSpawn ?? new THREE.Vector3(0, 0.1, this.level.roverHangarZ - 4);
       const keepShield = this.player.hasShield;
       this.rover.resetTo(hangarSpawn, this.getTrackHeadingAtZ(hangarSpawn.z), false);
       this.rover.hasShield = keepShield;
@@ -929,8 +1406,8 @@ export class MoonDashGame {
       this.hud.showBanner(
         'MOON ROVER ENGAGED! 🚙🔥',
         this.input.touchUiEnabled
-          ? 'Drift the Launch Bridge & tap FREEZE when Boss Core opens!'
-          : 'SHIFT+A/D to Drift · W/S Drive & Reverse · Freeze the Boss!',
+          ? 'Push Stick UP to Drive · Hold DRIFT on curves!'
+          : 'SHIFT+A/D to Drift · W/S Drive & Reverse · Space Jump!',
         'good',
         3200,
       );
@@ -940,8 +1417,8 @@ export class MoonDashGame {
     let bossDistBehind = Infinity;
     if (this.boss) {
       const bossRes = this.boss.update(
-        dt,
-        this.simTime,
+        dt * timeScale,
+        this.hazardTime,
         this.activeControllerPos,
         this.inRoverMode,
         this.level.getApproxFloorY,
@@ -974,6 +1451,7 @@ export class MoonDashGame {
         return;
       }
     }
+
     if (
       alienRes.closestDroneBehindDist < 16 &&
       this.simTime - this.lastDroneBuzzTime > 1.5
@@ -988,38 +1466,27 @@ export class MoonDashGame {
       this.sfx.playAlienWarningBoop();
     }
 
-    const pUpRes = this.pickups.update(this.simTime, activePos);
+    // Pickups: Moon Stars, Gold Coins & 6 Power-Ups (with Star Magnet pull!)
+    const pUpRes = this.pickups.update(this.simTime, activePos, dt, this.magnetTimer > 0);
     for (const pos of pUpRes.starsCollectedNow) {
       this.sfx.playStarSparkle();
       this.vfx.spawnBurst(pos, '#ffe047', 12, 6, 4);
     }
-    for (const pu of pUpRes.powerUpsCollectedNow) {
-      if (pu.kind === 'shield') {
-        if (this.inRoverMode) this.rover.hasShield = true;
-        else this.player.hasShield = true;
-        this.sfx.playShieldPickup();
-        this.vfx.spawnRingWave(pu.position, '#2cf4ff', 4.5);
-        this.hud.showBanner(
-          'NEON SHIELD ACTIVE! 🛡',
-          'Blocks one alien bump or laser hit!',
-          'good',
-          1800,
-        );
-      } else {
-        if (this.inRoverMode) this.rover.activateSpeedBoost(4.2, true);
-        else this.player.activateSpeedBoost(4.5, true);
-        this.sfx.playSpeedBoost();
-        this.vfx.spawnRingWave(pu.position, '#66ff44', 5.0);
-        this.tutorial.notifyBoostActivated();
-        this.hud.showBanner(
-          this.inRoverMode ? 'TURBO CELL BOOST! ⚡' : 'SPEED BOOTS TURBO! ⚡',
-          this.inRoverMode ? 'Super rover speed engaged!' : 'Super sprint engaged!',
-          'good',
-          1800,
-        );
+    if (pUpRes.coinsCollectedNow.length > 0) {
+      let gained = 0;
+      for (const coin of pUpRes.coinsCollectedNow) {
+        gained += coin.value;
+        this.vfx.spawnBurst(coin.position, '#ffd633', 9, 5.5, 4);
       }
+      this.runCoinsCollected += gained;
+      this.progress = addCoinsInProgress(gained);
+      this.sfx.playCoinSparkle();
+    }
+    for (const pu of pUpRes.powerUpsCollectedNow) {
+      this.grantPowerUp(pu.kind, pu.position);
     }
 
+    // Checkpoints (also recharge Armor Plating!)
     for (const cp of this.level.checkpoints) {
       if (!cp.reached && activePos.z <= cp.z + 1.4) {
         cp.reached = true;
@@ -1027,6 +1494,8 @@ export class MoonDashGame {
         this.activeCheckpointIndex = cp.index;
         this.currentSpawn.copy(cp.spawnPos);
         this.spawnInRoverAtCheckpoint = cp.spawnInRover ?? this.inRoverMode;
+        this.player.armorCharges = this.player.maxArmorCharges;
+        this.rover.armorCharges = this.rover.maxArmorCharges;
         this.sfx.playCheckpoint();
         this.vfx.spawnBurst(
           new THREE.Vector3(cp.spawnPos.x, cp.spawnPos.y + 3.2, cp.z),
@@ -1038,7 +1507,9 @@ export class MoonDashGame {
         );
         this.hud.showBanner(
           `${cp.label} REACHED! ✓`,
-          'Progress saved · Keep escaping!',
+          this.player.maxArmorCharges > 0
+            ? 'Progress saved · Armor recharged!'
+            : 'Progress saved · Keep escaping!',
           'good',
           2000,
         );
@@ -1061,13 +1532,18 @@ export class MoonDashGame {
       }
     }
 
+    // Goal finish pad check (reliable even at full Rover turbo speed, backed by Solid End Barrier!)
     const goalDist = Math.hypot(
       activePos.x - this.level.goalPosition.x,
       activePos.z - this.level.goalPosition.z,
     );
+    const passedFinishLine =
+      activePos.z <= this.level.goalPosition.z + 2.5 &&
+      Math.abs(activePos.x - this.level.goalPosition.x) <=
+        this.level.trackHalfWidthAtZ(this.level.goalPosition.z) + 2;
     if (
-      goalDist <= this.level.goalRadius &&
-      activePos.y <= this.level.goalPosition.y + 6.5
+      (goalDist <= this.level.goalRadius || passedFinishLine) &&
+      activePos.y <= this.level.goalPosition.y + 7.5
     ) {
       this.triggerVictory();
       return;
@@ -1090,6 +1566,11 @@ export class MoonDashGame {
         this.player.pitch,
       );
     }
+    if (this.cameraShake > 0.01) {
+      this.camera.position.x += (Math.random() - 0.5) * this.cameraShake * 0.85;
+      this.camera.position.y += (Math.random() - 0.5) * this.cameraShake * 0.65;
+    }
+
     this.environment.update(this.simTime, activePos.z);
     this.vfx.update(dt);
 
@@ -1124,14 +1605,25 @@ export class MoonDashGame {
       elapsedSec: this.runElapsed,
       stars: this.pickups.collectedStarsCount,
       totalStars: this.pickups.totalStars,
+      coins: this.progress.coins,
       aliensFrozen: this.aliensFrozenCount,
       jetpackFuel: this.player.jetpackFuel,
       freezeCooldown: this.inRoverMode ? this.rover.freezeCooldown : this.player.freezeCooldown,
       hasShield: this.inRoverMode ? this.rover.hasShield : this.player.hasShield,
+      armorCharges: this.inRoverMode ? this.rover.armorCharges : this.player.armorCharges,
+      maxArmorCharges: this.inRoverMode ? this.rover.maxArmorCharges : this.player.maxArmorCharges,
       speedBoostTimer: this.inRoverMode ? this.rover.speedBoostTimer : this.player.speedBoostTimer,
       manualBoostCooldown: this.inRoverMode
         ? this.rover.manualBoostCooldown
         : this.player.manualBoostCooldown,
+      magnetTimer: this.magnetTimer,
+      magnetMax: MAGNET_DURATION,
+      timeSlowTimer: this.timeSlowTimer,
+      timeSlowMax: TIMESLOW_DURATION,
+      cloakTimer: this.cloakTimer,
+      cloakMax: CLOAK_DURATION,
+      tripleFreezeTimer: this.tripleFreezeTimer,
+      tripleFreezeCharges: this.tripleFreezeCharges,
       distanceRemaining: Math.max(0, this.level.totalLength + activePos.z),
       goalLabel: this.level.goalLabel ?? 'ESCAPE PAD',
       progress,
@@ -1170,17 +1662,22 @@ export class MoonDashGame {
     this.vfx.emitVictoryFireworks(dt, this.level.goalPosition);
     this.vfx.update(dt);
 
-    const orbitAngle = this.simTime * 0.45;
-    const radius = 16;
+    // Keep celebratory orbit camera cleanly inside/in front of the solid End-of-Level Barrier!
+    const orbitAngle = Math.sin(this.simTime * 0.42) * 0.9;
+    const radius = 15;
+    const camZ = Math.max(
+      this.level.finishBarrierZ + 2.2,
+      this.level.goalPosition.z + Math.cos(orbitAngle) * radius + 4,
+    );
     this.camera.position.set(
       this.level.goalPosition.x + Math.sin(orbitAngle) * radius,
-      this.level.goalPosition.y + 8.5,
-      this.level.goalPosition.z + Math.cos(orbitAngle) * radius + 2,
+      this.level.goalPosition.y + 8.2,
+      camZ,
     );
     this.camera.lookAt(
       this.level.goalPosition.x,
-      this.level.goalPosition.y + 5.5,
-      this.level.goalPosition.z - 4,
+      this.level.goalPosition.y + 5.2,
+      this.level.goalPosition.z - 3,
     );
     this.environment.update(this.simTime, this.level.goalPosition.z);
   }
@@ -1242,16 +1739,27 @@ export class MoonDashGame {
             y: Number(pos.y.toFixed(2)),
             z: Number(pos.z.toFixed(2)),
           },
+          finishBarrierZ: Number(this.level.finishBarrierZ.toFixed(2)),
           yaw: Number((this.inRoverMode ? this.rover.yaw : this.player.yaw).toFixed(3)),
           pitch: Number((this.inRoverMode ? this.rover.pitch : this.player.pitch).toFixed(3)),
           jetpackFuel: Number(this.player.jetpackFuel.toFixed(2)),
           hasShield: this.inRoverMode ? this.rover.hasShield : this.player.hasShield,
+          armorCharges: this.inRoverMode ? this.rover.armorCharges : this.player.armorCharges,
+          maxArmorCharges: this.inRoverMode ? this.rover.maxArmorCharges : this.player.maxArmorCharges,
           speedBoostTimer: Number(
             (this.inRoverMode ? this.rover.speedBoostTimer : this.player.speedBoostTimer).toFixed(2),
           ),
+          magnetTimer: Number(this.magnetTimer.toFixed(2)),
+          timeSlowTimer: Number(this.timeSlowTimer.toFixed(2)),
+          cloakTimer: Number(this.cloakTimer.toFixed(2)),
+          tripleFreezeCharges: this.tripleFreezeCharges,
           stars: this.pickups.collectedStarsCount,
           totalStars: this.pickups.totalStars,
+          coins: this.progress.coins,
+          runCoinsCollected: this.runCoinsCollected,
           aliensFrozen: this.aliensFrozenCount,
+          activeMeteors: this.aliens.activeMeteorCount,
+          activeBolts: this.aliens.activeBoltCount,
           bossActive: Boolean(this.boss && this.boss.active),
           bossWeakSpotOpen: Boolean(this.boss && this.boss.isWeakSpotOpen),
           bossFrozen: Boolean(this.boss && this.boss.isFrozen),
@@ -1282,6 +1790,15 @@ export class MoonDashGame {
         applyVisorThemeToDocument(visorId);
         this.hud.refreshTitleScreen(this.progress);
       },
+      addCoins: (amount: number) => {
+        this.progress = addCoinsInProgress(amount);
+        this.hud.refreshTitleScreen(this.progress);
+        this.hud.renderShopGrid(this.progress);
+      },
+      buyUpgrade: (id: UpgradeId) => this.buyUpgrade(id),
+      grantPowerUp: (kind: PowerUpKind) => {
+        this.grantPowerUp(kind, this.activeControllerPos.clone());
+      },
       teleportTo: (x: number, y: number, z: number) => {
         if (this.inRoverMode) {
           this.rover.position.set(x, y, z);
@@ -1293,11 +1810,17 @@ export class MoonDashGame {
           this.player.velocity.set(0, 0, 0);
         }
       },
+      setRoverTurboForQA: (speed = 46) => {
+        if (this.inRoverMode) {
+          this.rover.speedBoostTimer = 4.0;
+          this.rover.forwardSpeed = speed;
+        }
+      },
       grantShield: () => {
         if (this.inRoverMode) this.rover.hasShield = true;
         else this.player.hasShield = true;
       },
-      triggerHazard: (kind: 'alien' | 'laser' | 'crater') => {
+      triggerHazard: (kind: 'alien' | 'laser' | 'crater' | 'turret' | 'meteor') => {
         if (this.inRoverMode) this.rover.invulnTimer = 0;
         else this.player.invulnTimer = 0;
         this.handleHazardHit(kind, this.aliens.aliens[0]);

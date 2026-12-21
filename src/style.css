@@ -431,10 +431,20 @@ body.visor-aurora .visor-shimmer {
   box-shadow: 0 0 12px rgba(44, 244, 255, 0.28);
 }
 
-/* Progress Bar */
-.progress-track-wrap {
-  width: min(490px, 76vw);
+/* Progress Bar & Active Power-Ups Stack */
+.hud-center-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   margin: 6px auto auto;
+  width: 100%;
+  pointer-events: none;
+}
+
+.progress-track-wrap {
+  width: min(520px, 78vw);
+  margin: 0 auto;
   background: rgba(6, 12, 32, 0.64);
   border: 1px solid rgba(44, 244, 255, 0.3);
   border-radius: 12px;
@@ -2458,5 +2468,335 @@ body.rover-mode .touch-btn-jump {
   .guide-powerups-grid,
   .guide-cp-cards {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ================= BATCH 1: COIN SHOP, ARMOR PIPS, 4 POWER-UPS & 7 LEVELS ================= */
+.timeslow-glow {
+  background: radial-gradient(circle at center, transparent 58%, rgba(164, 92, 255, 0.28) 100%);
+  box-shadow:
+    inset 0 0 85px 14px rgba(154, 82, 255, 0.55),
+    inset 0 0 28px 4px rgba(44, 244, 255, 0.45);
+}
+
+.cloak-glow {
+  background: radial-gradient(circle at center, rgba(160, 224, 255, 0.08) 40%, rgba(120, 140, 255, 0.24) 100%);
+  box-shadow:
+    inset 0 0 65px 10px rgba(132, 212, 255, 0.48),
+    inset 0 0 16px 2px rgba(210, 190, 255, 0.52);
+}
+
+.coin-stat-pill {
+  color: #ffe26b;
+}
+
+.coin-icon {
+  text-shadow: 0 0 8px rgba(255, 207, 51, 0.85);
+}
+
+.coin-summary-chip {
+  border-color: rgba(255, 213, 79, 0.55);
+  color: #fff0a8;
+}
+
+.shop-cta {
+  border-color: rgba(255, 207, 51, 0.72) !important;
+  color: #ffe88f !important;
+  box-shadow: 0 0 16px rgba(255, 190, 46, 0.26);
+}
+
+.shop-cta:hover {
+  border-color: #ffe052 !important;
+  box-shadow: 0 0 22px rgba(255, 207, 51, 0.48);
+}
+
+.modal-coins-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 207, 51, 0.16);
+  border: 1.5px solid rgba(255, 207, 51, 0.62);
+  color: #ffe788;
+  font-size: 0.86rem;
+  font-weight: 900;
+}
+
+.modal-coins-pill.big {
+  font-size: 0.96rem;
+  padding: 7px 16px;
+}
+
+/* Active Armor Plating Pips */
+.armor-badge {
+  gap: 6px;
+  border-color: rgba(255, 207, 51, 0.65);
+  background: rgba(34, 24, 6, 0.82);
+  color: #ffe78a;
+}
+
+.armor-badge.active {
+  border-color: #ffd54f;
+  box-shadow: 0 0 14px rgba(255, 207, 51, 0.48);
+}
+
+.armor-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.armor-pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 232, 138, 0.75);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.armor-pip.on {
+  background: linear-gradient(135deg, #ffe259, #ff9d1a);
+  box-shadow: 0 0 8px rgba(255, 207, 51, 0.9);
+}
+
+/* Active 4 New Power-Up Timer Pills */
+.active-powerups-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 92vw;
+  pointer-events: none;
+}
+
+.pu-timer-pill {
+  min-width: 132px;
+  padding: 5px 10px 6px;
+  border-radius: 12px;
+  background: rgba(8, 14, 38, 0.86);
+  border: 1.5px solid var(--neon-cyan);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 0 16px rgba(44, 244, 255, 0.32);
+}
+
+.pu-timer-pill.magnet {
+  border-color: #ff4275;
+  box-shadow: 0 0 16px rgba(255, 66, 117, 0.42);
+}
+
+.pu-timer-pill.timeslow {
+  border-color: #b86bff;
+  box-shadow: 0 0 16px rgba(184, 107, 255, 0.46);
+}
+
+.pu-timer-pill.cloak {
+  border-color: #9be8ff;
+  box-shadow: 0 0 16px rgba(155, 232, 255, 0.42);
+}
+
+.pu-timer-pill.triplefreeze {
+  border-color: #38f8ff;
+  box-shadow: 0 0 18px rgba(56, 248, 255, 0.52);
+}
+
+.pu-timer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+  color: #f4fbff;
+}
+
+.pu-timer-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.pu-timer-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2cf4ff, #66ff44);
+  transition: width 0.08s linear;
+}
+
+.pu-timer-pill.magnet .pu-timer-fill {
+  background: linear-gradient(90deg, #ff3666, #ffbe2e);
+}
+
+.pu-timer-pill.timeslow .pu-timer-fill {
+  background: linear-gradient(90deg, #b86bff, #2cf4ff);
+}
+
+.pu-timer-pill.cloak .pu-timer-fill {
+  background: linear-gradient(90deg, #a896ff, #d4f8ff);
+}
+
+.pu-timer-pill.triplefreeze .pu-timer-fill {
+  background: linear-gradient(90deg, #2cf4ff, #ffffff);
+}
+
+/* Coin Upgrade Shop Modal Cards */
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.shop-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border-radius: 18px;
+  background: rgba(13, 22, 54, 0.9);
+  border: 2px solid rgba(44, 244, 255, 0.34);
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.shop-card.affordable {
+  border-color: rgba(255, 207, 51, 0.72);
+  box-shadow: 0 0 22px rgba(255, 190, 46, 0.24);
+}
+
+.shop-card.maxed {
+  border-color: rgba(102, 255, 68, 0.65);
+  box-shadow: 0 0 22px rgba(102, 255, 68, 0.22);
+}
+
+.shop-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.shop-card-icon {
+  font-size: 1.85rem;
+  line-height: 1;
+}
+
+.shop-level-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: rgba(44, 244, 255, 0.16);
+  border: 1px solid rgba(44, 244, 255, 0.5);
+  color: #aaf8ff;
+}
+
+.shop-card-name {
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.shop-card-desc {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: var(--text-muted);
+  flex: 1;
+}
+
+.shop-pips-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.shop-pip {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(44, 244, 255, 0.35);
+}
+
+.shop-pip.filled {
+  background: linear-gradient(90deg, #ffcf33, #66ff44);
+  border-color: #fff2a8;
+  box-shadow: 0 0 10px rgba(255, 207, 51, 0.7);
+}
+
+.shop-stat-current {
+  font-size: 0.78rem;
+  color: #d6eeff;
+  margin-bottom: 3px;
+}
+
+.shop-stat-next {
+  font-size: 0.74rem;
+  color: #ffe680;
+  margin-bottom: 12px;
+}
+
+.shop-stat-next.maxed {
+  color: var(--neon-lime);
+  font-weight: 900;
+}
+
+.shop-buy-btn {
+  appearance: none;
+  border: none;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.shop-buy-btn.can-buy {
+  color: #1c1000;
+  background: linear-gradient(135deg, #ffe259, #ff9d1a);
+  box-shadow: 0 0 18px rgba(255, 190, 46, 0.55);
+}
+
+.shop-buy-btn.can-buy:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 26px rgba(255, 207, 51, 0.85);
+}
+
+.shop-buy-btn.cant-buy {
+  background: rgba(255, 255, 255, 0.1);
+  color: #8ba4c4;
+  cursor: not-allowed;
+}
+
+.shop-buy-btn.maxed {
+  background: rgba(102, 255, 68, 0.22);
+  border: 1.5px solid var(--neon-lime);
+  color: #d8ffd0;
+  cursor: default;
+}
+
+.v-stat-coins {
+  grid-column: 1 / -1;
+  border-color: rgba(255, 207, 51, 0.5) !important;
+}
+
+.visors-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 760px) {
+  .shop-grid {
+    grid-template-columns: 1fr;
+  }
+  .visors-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

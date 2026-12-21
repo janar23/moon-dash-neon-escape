@@ -430,7 +430,7 @@ export class HowToPlayModal {
   private readonly closeXBtn: HTMLButtonElement;
 
   private readonly callbacks: HowToPlayCallbacks;
-  private readonly totalPages = 6;
+  private readonly totalPages = 7;
 
   private isOpenState = false;
   private pageIndex = 0;
@@ -578,20 +578,20 @@ export class HowToPlayModal {
           <div class="guide-page-hero">
             <span class="guide-hero-icon">🛸</span>
             <div>
-              <h3 class="guide-page-heading">1. 4-Level Neon Campaign &amp; Medals</h3>
+              <h3 class="guide-page-heading">1. 7-Level Neon Campaign &amp; Coin Shop</h3>
               <p class="guide-page-lead">
-                Unlock all <strong>4 glow-in-the-dark lunar levels</strong> in order, chase <strong>🥇 Gold / 🥈 Silver / 🥉 Bronze</strong> Speed Medals, and earn the <strong>🏆 Boss Trophy</strong>!
+                Unlock all <strong>7 glow-in-the-dark lunar levels</strong> in order, chase <strong>🥇 Gold / 🥈 Silver / 🥉 Bronze</strong> Speed Medals, and collect <strong>🪙 Gold Coins</strong> to upgrade your gear!
               </p>
             </div>
           </div>
           <div class="guide-zone-strip">
-            <div class="guide-zone-pill"><span>1</span> Neon Crater Run</div>
-            <div class="guide-zone-pill"><span>2</span> Rover Ridge 🚙</div>
-            <div class="guide-zone-pill"><span>3</span> Crystal Caves 💎</div>
-            <div class="guide-zone-pill goal"><span>4</span> Mothership Boss 👾</div>
+            <div class="guide-zone-pill"><span>1–4</span> Crater · Rover · Caves · Boss</div>
+            <div class="guide-zone-pill"><span>5</span> Bubble Speedway 🫧</div>
+            <div class="guide-zone-pill"><span>6</span> Meteor Highway ☄️</div>
+            <div class="guide-zone-pill goal"><span>7</span> Warp Gauntlet 🌀</div>
           </div>
           <div class="guide-tip-box">
-            <strong>🎨 Free Star Rewards:</strong> Collect <strong>Moon Stars ★</strong> across all 4 levels to unlock glowing <strong>Neon Visor Colors</strong> (Electric Lime, Solar Gold, Hyper Magenta &amp; Cosmic Aurora)!
+            <strong>🛒 Coin Upgrade Shop &amp; 🎨 Visors:</strong> Spend Gold Coins on <strong>Armor Plating</strong>, <strong>Jetpack Fuel</strong>, and <strong>Turbo Speed</strong> (Lv 0–5), and collect <strong>Moon Stars ★</strong> to unlock 8 glowing Visor Colors!
           </div>
         </div>
       `;
@@ -785,12 +785,49 @@ export class HowToPlayModal {
       `;
     }
 
+    if (page === 5) {
+      return `
+        <div class="guide-page">
+          <div class="guide-page-hero">
+            <span class="guide-hero-icon">🛒</span>
+            <div>
+              <h3 class="guide-page-heading">6. Coin Shop, 4 New Power-Ups &amp; New Aliens</h3>
+              <p class="guide-page-lead">
+                Levels 5–7 introduce supercharged pickups, <strong>Warp Portals</strong>, smashable barricades, and 3 wild alien enemies!
+              </p>
+            </div>
+          </div>
+          <div class="guide-powerups-grid">
+            <div class="guide-pu-card">
+              <div class="guide-pu-icon">🧲</div>
+              <div><strong>Star Magnet (8s)</strong> — Pulls nearby Stars &amp; Gold Coins straight into you or your Rover!</div>
+            </div>
+            <div class="guide-pu-card">
+              <div class="guide-pu-icon">⏱</div>
+              <div><strong>Time-Slow Orb (4.5s)</strong> — Slows lasers, turrets, falling meteors &amp; chasing aliens to 40% speed!</div>
+            </div>
+            <div class="guide-pu-card">
+              <div class="guide-pu-icon">👻</div>
+              <div><strong>Invisibility Cloak (6s)</strong> — Slip right past <strong>Laser Turrets</strong> &amp; <strong>Spotlight Patrols</strong> unseen!</div>
+            </div>
+            <div class="guide-pu-card">
+              <div class="guide-pu-icon">❄</div>
+              <div><strong>Triple Freeze Wave</strong> — Fires a wide 3-beam frost fan freezing packs of <strong>Bouncy Jellies</strong>, <strong>Turrets</strong> &amp; <strong>Meteor Drones</strong>!</div>
+            </div>
+          </div>
+          <div class="guide-tip-box good" style="margin-top: 10px;">
+            <strong>🌀 Warp Portals &amp; 🛡 End Barrier:</strong> Step into matched color portals to warp across space chasms — and every finish pad now has a solid glowing force-field backstop!
+          </div>
+        </div>
+      `;
+    }
+
     return `
       <div class="guide-page">
         <div class="guide-page-hero">
           <span class="guide-hero-icon">🏁</span>
           <div>
-            <h3 class="guide-page-heading">6. Checkpoints &amp; Instant Respawn</h3>
+            <h3 class="guide-page-heading">7. Checkpoints, Armor &amp; Instant Respawn</h3>
             <p class="guide-page-lead">
               Never worry about losing your whole run — Moon Dash is built for non-stop fun!
             </p>
