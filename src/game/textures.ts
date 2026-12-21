@@ -206,3 +206,73 @@ export function createArrowDecalTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+/**
+ * Generates glowing animated chevron textures for Conveyor Belts:
+ *  - 'forward': bright turbo cyan/lime chevrons pointing toward -Z
+ *  - 'reverse': vibrant amber/orange hazard chevrons pointing toward +Z
+ *  - 'left' / 'right': vivid amber/magenta sideways push chevrons
+ */
+export function createConveyorTexture(
+  direction: 'forward' | 'reverse' | 'left' | 'right' = 'forward',
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  const isForward = direction === 'forward';
+  ctx.fillStyle = isForward ? '#0b2236' : '#2a120a';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle conveyor belt slat lines
+  ctx.fillStyle = isForward ? 'rgba(44, 244, 255, 0.14)' : 'rgba(255, 148, 36, 0.18)';
+  for (let i = 0; i < 256; i += 32) {
+    if (direction === 'left' || direction === 'right') {
+      ctx.fillRect(i, 0, 4, 256);
+    } else {
+      ctx.fillRect(0, i, 256, 4);
+    }
+  }
+
+  const primary = isForward ? '#5eff9c' : '#ff9824';
+  const secondary = isForward ? '#2cf4ff' : '#ff3d68';
+
+  ctx.save();
+  ctx.translate(128, 128);
+  if (direction === 'reverse') ctx.rotate(Math.PI);
+  else if (direction === 'left') ctx.rotate(-Math.PI * 0.5);
+  else if (direction === 'right') ctx.rotate(Math.PI * 0.5);
+  ctx.translate(-128, -128);
+
+  for (let y = 18; y < 256; y += 84) {
+    ctx.strokeStyle = primary;
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = primary;
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.moveTo(36, y + 44);
+    ctx.lineTo(128, y + 4);
+    ctx.lineTo(220, y + 44);
+    ctx.stroke();
+
+    ctx.strokeStyle = secondary;
+    ctx.lineWidth = 6;
+    ctx.shadowColor = secondary;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(62, y + 58);
+    ctx.lineTo(128, y + 26);
+    ctx.lineTo(194, y + 58);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

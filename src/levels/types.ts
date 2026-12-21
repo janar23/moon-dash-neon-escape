@@ -4,7 +4,16 @@ import type { LevelNumber } from '../game/progress';
 
 export type LaserGateKind = 'vertical' | 'horizontal' | 'timed' | 'crisscross';
 
-export type EnvironmentTheme = 'space' | 'caves' | 'mothership' | 'bubbles' | 'meteor' | 'warp';
+export type EnvironmentTheme =
+  | 'space'
+  | 'caves'
+  | 'mothership'
+  | 'bubbles'
+  | 'meteor'
+  | 'warp'
+  | 'lava'
+  | 'skybridge'
+  | 'citadel';
 
 export type LevelPlayMode = 'foot' | 'rover' | 'hybrid';
 
@@ -72,6 +81,46 @@ export interface BreakableBarricadeRuntime {
   group: THREE.Group;
   reset: () => void;
   smash: () => void;
+}
+
+export interface ConveyorBeltRuntime {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  y: number;
+  /** Push velocity in world m/s (negative Z pushes forward down track, positive Z pushes backward) */
+  pushX: number;
+  pushZ: number;
+  isTurboForward: boolean;
+  texture: THREE.CanvasTexture;
+}
+
+export interface FlickerPlatformRuntime {
+  id: string;
+  surfaceIndex: number;
+  mesh: THREE.Mesh;
+  mat: THREE.MeshStandardMaterial;
+  baseY: number;
+  cycleDuration: number;
+  phase: number;
+  isSolid: boolean;
+  isTelegraphing: boolean;
+}
+
+export interface PlasmaPoolRuntime {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  baseRadius: number;
+  pulseAmp: number;
+  phase: number;
+  currentRadius: number;
+  group: THREE.Group;
+  ringMesh: THREE.Mesh;
+  coreMesh: THREE.Mesh;
 }
 
 export interface CheckpointRuntime {
@@ -150,7 +199,10 @@ export interface ZoneDefinition {
   bannerVariant?: 'info' | 'warn' | 'good';
 }
 
+export type BossEncounterMode = 'giant' | 'emperor-finale';
+
 export interface BossLevelConfig {
+  mode?: BossEncounterMode;
   startZ: number;
   hangarZ: number;
   goalZ: number;
@@ -187,6 +239,9 @@ export interface BuiltLevel {
   bouncePads?: BouncePadRuntime[];
   warpPortals?: WarpPortalRuntime[];
   breakableBarricades?: BreakableBarricadeRuntime[];
+  conveyorBelts?: ConveyorBeltRuntime[];
+  flickerPlatforms?: FlickerPlatformRuntime[];
+  plasmaPools?: PlasmaPoolRuntime[];
   checkpoints: CheckpointRuntime[];
   checkpointMarkerFractions?: number[];
   starSpawns: StarSpawn[];

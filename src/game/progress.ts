@@ -1,7 +1,7 @@
-export type LevelNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type LevelNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
-export const ALL_LEVEL_NUMBERS: readonly LevelNumber[] = [1, 2, 3, 4, 5, 6, 7] as const;
-export const MAX_LEVEL_NUMBER: LevelNumber = 7;
+export const ALL_LEVEL_NUMBERS: readonly LevelNumber[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+export const MAX_LEVEL_NUMBER: LevelNumber = 10;
 
 export type MedalTier = 'none' | 'bronze' | 'silver' | 'gold';
 
@@ -13,7 +13,10 @@ export type VisorColorId =
   | 'aurora'
   | 'nebula'
   | 'plasma'
-  | 'starlight';
+  | 'starlight'
+  | 'volcanic'
+  | 'prism'
+  | 'emperor';
 
 export type UpgradeId = 'armor' | 'jetpackFuel' | 'speed';
 
@@ -74,6 +77,7 @@ export interface GameProgressState {
   selectedLevelNumber: LevelNumber;
   selectedVisorId: VisorColorId;
   bossTrophyEarned: boolean;
+  superTrophyEarned: boolean;
   coins: number;
   upgrades: UpgradeState;
   levels: Record<LevelNumber, LevelProgressRecord>;
@@ -87,6 +91,7 @@ export interface LevelWinSummary {
   newlyUnlockedLevel: LevelNumber | null;
   newlyUnlockedVisors: VisorColorDef[];
   bossTrophyAwardedNow: boolean;
+  superTrophyAwardedNow: boolean;
   totalStars: number;
   bonusCoinsAwarded: number;
   firstClearBonus: number;
@@ -221,6 +226,36 @@ export const LEVEL_METADATA: readonly LevelMeta[] = [
     totalStars: 20,
     medals: { gold: 66, silver: 96, bronze: 136 },
   },
+  {
+    levelNumber: 8,
+    id: 'level-8',
+    title: 'Lava Core Turbo Factory',
+    subtitle: 'Turbo & hazard Conveyor Belts, pulsing Plasma Pools & a Lava Bridge Rover Drift Race!',
+    icon: '🌋',
+    modeLabel: 'CONVEYOR + ROVER',
+    totalStars: 20,
+    medals: { gold: 66, silver: 96, bronze: 136 },
+  },
+  {
+    levelNumber: 9,
+    id: 'level-9',
+    title: 'Asteroid Sky-Bridge GP',
+    subtitle: 'Flickering sky platforms, Warp Portals & an orbital aurora Drift Moon Rover Grand Prix!',
+    icon: '🌌',
+    modeLabel: 'SKY-BRIDGE GP',
+    totalStars: 20,
+    medals: { gold: 70, silver: 102, bronze: 144 },
+  },
+  {
+    levelNumber: 10,
+    id: 'level-10',
+    title: 'Galaxy Emperor Finale',
+    subtitle: 'Beat the Twin Mini-Bosses & outrun the Galaxy Emperor in Hyper-Rover to the Golden Rocket!',
+    icon: '👑',
+    modeLabel: 'EMPEROR FINALE',
+    totalStars: 20,
+    medals: { gold: 82, silver: 118, bronze: 165 },
+  },
 ] as const;
 
 export const VISOR_COLORS: readonly VisorColorDef[] = [
@@ -306,6 +341,38 @@ export const VISOR_COLORS: readonly VisorColorDef[] = [
     swatchCss: 'linear-gradient(135deg, #ffffff, #56f4ff, #ff70f0, #ffe055)',
     isAurora: true,
   },
+  {
+    id: 'volcanic',
+    name: 'Volcanic Nova',
+    starsRequired: 145,
+    primary: '#ff5e2b',
+    accent: '#ffd84d',
+    glowRgba: 'rgba(255, 94, 43, 0.32)',
+    borderRgba: 'rgba(255, 168, 52, 0.62)',
+    swatchCss: 'linear-gradient(135deg, #ff2a6d, #ff6a1a, #ffe24a)',
+  },
+  {
+    id: 'prism',
+    name: 'Nebula Prism',
+    starsRequired: 165,
+    primary: '#66f2ff',
+    accent: '#d878ff',
+    glowRgba: 'rgba(102, 242, 255, 0.34)',
+    borderRgba: 'rgba(200, 118, 255, 0.64)',
+    swatchCss: 'linear-gradient(135deg, #00f5d4, #4cc9f0, #9b5de5, #f15bb5)',
+    isAurora: true,
+  },
+  {
+    id: 'emperor',
+    name: 'Emperor Rainbow',
+    starsRequired: 185,
+    primary: '#ffe047',
+    accent: '#5effea',
+    glowRgba: 'rgba(255, 224, 71, 0.38)',
+    borderRgba: 'rgba(255, 215, 82, 0.72)',
+    swatchCss: 'linear-gradient(135deg, #ffe047, #ff3de8, #2cf4ff, #66ff44, #ffe047)',
+    isAurora: true,
+  },
 ] as const;
 
 const MEDAL_RANK: Record<MedalTier, number> = {
@@ -381,6 +448,7 @@ function createDefaultProgress(): GameProgressState {
     selectedLevelNumber: 1,
     selectedVisorId: 'cyan',
     bossTrophyEarned: false,
+    superTrophyEarned: false,
     coins: 0,
     upgrades: {
       armor: 0,
@@ -395,6 +463,9 @@ function createDefaultProgress(): GameProgressState {
       5: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
       6: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
       7: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
+      8: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
+      9: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
+      10: { completed: false, bestTime: null, bestStars: 0, bestMedal: 'none' },
     },
   };
 }
@@ -433,6 +504,9 @@ export function loadProgress(): GameProgressState {
       if (parsed.bossTrophyEarned === true) {
         base.bossTrophyEarned = true;
       }
+      if (parsed.superTrophyEarned === true) {
+        base.superTrophyEarned = true;
+      }
       if (typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) && parsed.coins >= 0) {
         base.coins = Math.floor(parsed.coins);
       }
@@ -467,9 +541,12 @@ export function loadProgress(): GameProgressState {
           };
         }
       }
-      // Backwards compatibility: if a returning player already beat Level 4, unlock Level 5 automatically!
+      // Backwards compatibility: auto-unlock next batch levels for returning players!
       if (base.levels[4].completed && base.highestUnlockedLevel < 5) {
         base.highestUnlockedLevel = 5;
+      }
+      if (base.levels[7].completed && base.highestUnlockedLevel < 8) {
+        base.highestUnlockedLevel = 8;
       }
       if (
         isValidLevelNumber(parsed.selectedLevelNumber) &&
@@ -607,6 +684,12 @@ export function recordLevelWin(
     bossTrophyAwardedNow = true;
   }
 
+  let superTrophyAwardedNow = false;
+  if (levelNumber === 10 && !state.superTrophyEarned) {
+    state.superTrophyEarned = true;
+    superTrophyAwardedNow = true;
+  }
+
   const nextStarsTotal = getTotalStars(state);
   const newlyUnlockedVisors = VISOR_COLORS.filter(
     (v) => v.starsRequired > prevStarsTotal && v.starsRequired <= nextStarsTotal,
@@ -622,6 +705,7 @@ export function recordLevelWin(
     newlyUnlockedLevel,
     newlyUnlockedVisors,
     bossTrophyAwardedNow,
+    superTrophyAwardedNow,
     totalStars: nextStarsTotal,
     bonusCoinsAwarded,
     firstClearBonus,

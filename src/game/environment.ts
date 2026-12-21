@@ -189,12 +189,84 @@ export function buildNeonSpaceEnvironment(scene: THREE.Scene): NeonSpaceEnvironm
   }
   group.add(ridgeGroup);
 
+  // 6. Floating Asteroid Silhouettes Ring (Level 9 Sky-Bridge GP)
+  const asteroidGroup = new THREE.Group();
+  const asteroidMat = new THREE.MeshStandardMaterial({
+    color: '#232056',
+    emissive: '#4d2ca8',
+    emissiveIntensity: 0.55,
+    flatShading: true,
+    fog: false,
+  });
+  const asteroidRimMat = new THREE.MeshBasicMaterial({
+    color: '#5effea',
+    transparent: true,
+    opacity: 0.55,
+    fog: false,
+  });
+  for (let i = 0; i < 22; i++) {
+    const angle = (i / 22) * Math.PI * 2;
+    const dist = 135 + (i % 4) * 32;
+    const y = -18 + (i % 6) * 18;
+    const sz = 4.5 + (i % 4) * 2.8;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(sz, 0), asteroidMat);
+    rock.position.set(Math.cos(angle) * dist, y, Math.sin(angle) * dist);
+    rock.rotation.set(i * 0.6, i * 0.9, i * 0.4);
+    asteroidGroup.add(rock);
+    if (i % 3 === 0) {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(sz * 1.45, 0.22, 6, 18), asteroidRimMat);
+      halo.position.copy(rock.position);
+      halo.rotation.x = Math.PI * 0.42;
+      asteroidGroup.add(halo);
+    }
+  }
+  asteroidGroup.visible = false;
+  group.add(asteroidGroup);
+
+  // 7. Regal Floating Citadel Monolith Arches & Golden Star-Rings (Level 10 Galaxy Emperor Finale)
+  const citadelSkyGroup = new THREE.Group();
+  const goldSkyMat = new THREE.MeshBasicMaterial({
+    color: '#ffdf4d',
+    transparent: true,
+    opacity: 0.68,
+    fog: false,
+  });
+  const royalSkyMat = new THREE.MeshStandardMaterial({
+    color: '#2b1462',
+    emissive: '#6e22c8',
+    emissiveIntensity: 0.72,
+    roughness: 0.3,
+    fog: false,
+  });
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    const dist = 165 + (i % 2) * 25;
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(6.5, 42 + (i % 3) * 14, 6.5), royalSkyMat);
+    pillar.position.set(Math.cos(angle) * dist, 12 + (i % 3) * 10, Math.sin(angle) * dist);
+    pillar.lookAt(0, pillar.position.y, 0);
+    citadelSkyGroup.add(pillar);
+
+    const crownRing = new THREE.Mesh(new THREE.TorusGeometry(9.5, 0.42, 8, 28), goldSkyMat);
+    crownRing.position.set(Math.cos(angle) * dist, 38 + (i % 3) * 10, Math.sin(angle) * dist);
+    crownRing.rotation.x = Math.PI * 0.5;
+    citadelSkyGroup.add(crownRing);
+  }
+  // Grand overhead star-ring halo in the sky!
+  const skyHalo = new THREE.Mesh(new THREE.TorusGeometry(195, 1.2, 8, 72), goldSkyMat);
+  skyHalo.rotation.x = Math.PI * 0.48;
+  skyHalo.position.y = 82;
+  citadelSkyGroup.add(skyHalo);
+  citadelSkyGroup.visible = false;
+  group.add(citadelSkyGroup);
+
   return {
     group,
     earth,
     ringedPlanet,
     starfield,
     setTheme(theme: EnvironmentTheme) {
+      asteroidGroup.visible = false;
+      citadelSkyGroup.visible = false;
       if (theme === 'caves') {
         // Bright, readable glow-in-the-dark neon crystal caverns (emerald/violet glow!)
         scene.background = new THREE.Color('#0c0824');
@@ -287,6 +359,65 @@ export function buildNeonSpaceEnvironment(scene: THREE.Scene): NeonSpaceEnvironm
         horizonMat.uniforms.uMidColor.value.set('#3d1478');
         horizonMat.uniforms.uBottomColor.value.set('#145a7d');
         starfield.visible = true;
+      } else if (theme === 'lava') {
+        // Level 8: Bright glowing volcanic obsidian / magenta-orange-amber neon industrial core!
+        scene.background = new THREE.Color('#14071d');
+        scene.fog = new THREE.FogExp2('#240c2a', 0.0042);
+        hemiLight.color.set('#ffd199');
+        hemiLight.groundColor.set('#6e1948');
+        hemiLight.intensity = 1.5;
+        dirLight.color.set('#ffead2');
+        dirLight.intensity = 1.48;
+        rimLight.color.set('#ff3d9a');
+        rimLight.intensity = 1.1;
+        earth.visible = false;
+        ringedPlanet.visible = true;
+        ridgeGroup.visible = false;
+        horizonCylinder.visible = true;
+        horizonMat.uniforms.uTopColor.value.set('#180724');
+        horizonMat.uniforms.uMidColor.value.set('#7a1656');
+        horizonMat.uniforms.uBottomColor.value.set('#cc4a14');
+        starfield.visible = true;
+      } else if (theme === 'skybridge') {
+        // Level 9: High-altitude deep-indigo aurora nebula sky-bridge & asteroid silhouettes!
+        scene.background = new THREE.Color('#070b28');
+        scene.fog = new THREE.FogExp2('#101948', 0.0036);
+        hemiLight.color.set('#9effef');
+        hemiLight.groundColor.set('#3f2285');
+        hemiLight.intensity = 1.52;
+        dirLight.color.set('#e6f7ff');
+        dirLight.intensity = 1.48;
+        rimLight.color.set('#b85cff');
+        rimLight.intensity = 1.05;
+        earth.visible = true;
+        ringedPlanet.visible = true;
+        ridgeGroup.visible = false;
+        asteroidGroup.visible = true;
+        horizonCylinder.visible = true;
+        horizonMat.uniforms.uTopColor.value.set('#080d2e');
+        horizonMat.uniforms.uMidColor.value.set('#3b1f82');
+        horizonMat.uniforms.uBottomColor.value.set('#12858c');
+        starfield.visible = true;
+      } else if (theme === 'citadel') {
+        // Level 10: Regal electric-gold, royal-violet & cyan Neon Galaxy Citadel!
+        scene.background = new THREE.Color('#0a0624');
+        scene.fog = new THREE.FogExp2('#1a0e44', 0.0036);
+        hemiLight.color.set('#fff0b3');
+        hemiLight.groundColor.set('#4c1c94');
+        hemiLight.intensity = 1.55;
+        dirLight.color.set('#fff8dc');
+        dirLight.intensity = 1.52;
+        rimLight.color.set('#2cf4ff');
+        rimLight.intensity = 1.05;
+        earth.visible = true;
+        ringedPlanet.visible = true;
+        ridgeGroup.visible = false;
+        citadelSkyGroup.visible = true;
+        horizonCylinder.visible = true;
+        horizonMat.uniforms.uTopColor.value.set('#0c072b');
+        horizonMat.uniforms.uMidColor.value.set('#4d1b8a');
+        horizonMat.uniforms.uBottomColor.value.set('#a87212');
+        starfield.visible = true;
       } else {
         // Default starry lunar space vista (Levels 1 & 2)
         scene.background = new THREE.Color('#06091c');
@@ -313,6 +444,12 @@ export function buildNeonSpaceEnvironment(scene: THREE.Scene): NeonSpaceEnvironm
       earth.rotation.y = time * 0.05;
       ringedPlanet.rotation.y = -time * 0.04;
       starfield.rotation.y = time * 0.004;
+      if (asteroidGroup.visible) {
+        asteroidGroup.rotation.y = time * 0.012;
+      }
+      if (citadelSkyGroup.visible) {
+        citadelSkyGroup.rotation.y = -time * 0.015;
+      }
     },
   };
 }

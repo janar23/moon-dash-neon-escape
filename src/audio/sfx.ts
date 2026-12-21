@@ -478,4 +478,68 @@ export class SfxEngine {
     this.playTone(440, 620, 0.14, 'sine', 0.2, 0);
     this.playTone(620, 440, 0.14, 'triangle', 0.16, 0.07);
   }
+
+  // === Batch 2 New Procedural SFX (Conveyors, Flicker Platforms, Lava, Twin Mini-Bosses, Emperor, Super Trophy!) ===
+
+  public playConveyorWhoosh(isForward: boolean): void {
+    if (isForward) {
+      this.playTone(260, 680, 0.18, 'triangle', 0.14, 0);
+      this.playTone(420, 920, 0.16, 'sine', 0.12, 0.04);
+    } else {
+      this.playTone(320, 175, 0.18, 'sawtooth', 0.11, 0);
+      this.playTone(240, 140, 0.16, 'triangle', 0.1, 0.04);
+    }
+  }
+
+  public playFlickerTick(): void {
+    this.playTone(960, 720, 0.06, 'triangle', 0.09, 0);
+  }
+
+  public playLavaSizzle(): void {
+    this.playTone(340, 90, 0.28, 'sawtooth', 0.22, 0);
+    this.playTone(760, 210, 0.22, 'square', 0.12, 0.03);
+  }
+
+  public playTwinMiniBossRoar(): void {
+    this.playTone(260, 110, 0.34, 'sawtooth', 0.22, 0);
+    this.playTone(380, 155, 0.36, 'square', 0.16, 0.08);
+    this.playTone(180, 520, 0.26, 'triangle', 0.18, 0.22);
+  }
+
+  public playEmperorFanfare(): void {
+    const chords = [293.66, 369.99, 440, 587.33];
+    chords.forEach((f, i) => {
+      this.playTone(f, f * 1.01, 0.36, 'sawtooth', 0.16, i * 0.09);
+      this.playTone(f * 0.5, f * 0.5, 0.42, 'triangle', 0.18, i * 0.09);
+    });
+  }
+
+  public playEmperorStomp(): void {
+    this.playTone(105, 28, 0.46, 'sawtooth', 0.32, 0);
+    this.playTone(190, 52, 0.38, 'square', 0.16, 0.04);
+  }
+
+  public playSuperTrophyVictoryMelody(): void {
+    // Epic Golden Rocket ignition + celebratory multi-bar Galaxy Champion melody!
+    this.playTone(85, 360, 0.95, 'sawtooth', 0.18, 0);
+    const notes = [
+      523.25, 659.25, 783.99, 1046.5,
+      880.0, 1046.5, 1174.66, 1318.51,
+      1046.5, 1318.51, 1567.98, 2093.0,
+    ];
+    notes.forEach((freq, idx) => {
+      const isFinale = idx === notes.length - 1;
+      this.playTone(
+        freq,
+        freq * 1.01,
+        isFinale ? 0.85 : 0.17,
+        idx % 2 === 0 ? 'triangle' : 'sine',
+        isFinale ? 0.28 : 0.22,
+        0.16 + idx * 0.11,
+      );
+      if (idx % 4 === 0 || isFinale) {
+        this.playTone(freq * 0.5, freq * 0.5, isFinale ? 0.85 : 0.25, 'triangle', 0.14, 0.16 + idx * 0.11);
+      }
+    });
+  }
 }

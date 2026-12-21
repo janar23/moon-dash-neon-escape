@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import type { CoinSpawn } from './types';
+import type { PlatformSurface } from '../game/player';
+import { createConveyorTexture } from '../game/textures';
+import type {
+  CoinSpawn,
+  ConveyorBeltRuntime,
+  FlickerPlatformRuntime,
+  PlasmaPoolRuntime,
+} from './types';
 
 /**
  * Generates a glowing translucent hexagonal force-field canvas texture
@@ -177,4 +184,305 @@ export function buildCoinSpawns(
     position: new THREE.Vector3(x, y, z),
     value: value ?? 2,
   }));
+}
+
+/**
+ * Adds a glowing animated Conveyor Belt strip on the floor that pushes players
+ * forward (turbo cyan/green) or reverse/sideways (amber/orange hazard belt).
+ */
+export function addConveyorBelt(
+  parentGroup: THREE.Group,
+  conveyorBelts: ConveyorBeltRuntime[],
+  id: string,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+  y: number,
+  direction: 'forward' | 'reverse' | 'left' | 'right',
+  speed = 8.5,
+): ConveyorBeltRuntime {
+  const width = maxX - minX;
+  const length = maxZ - minZ;
+  const cx = (minX + maxX) * 0.5;
+  const cz = (minZ + maxZ) * 0.5;
+  const isTurboForward = direction === 'forward';
+
+  const tex = createConveyorTexture(direction);
+  tex.repeat.set(Math.max(1, Math.round(width / 4.5)), Math.max(1, Math.round(length / 4.5)));
+
+  const beltMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(width, 0.18, length),
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      color: isTurboForward ? '#c4ffea' : '#ffd8b0',
+      emissive: isTurboForward ? '#16967a' : '#b83c10',
+      emissiveIntensity: 0.95,
+      roughness: 0.25,
+    }),
+  );
+  beltMesh.position.set(cx, y + 0.06, cz);
+  parentGroup.add(beltMesh);
+
+  const railMat = new THREE.MeshStandardMaterial({
+    color: isTurboForward ? '#5eff9c' : '#ff8c24',
+    emissive: isTurboForward ? '#22d97e' : '#ff4d14',
+    emissiveIntensity: 1.4,
+    roughness: 0.2,
+  });
+  for (const side of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, length), railMat);
+    rail.position.set(cx + side * (width * 0.5), y + 0.14, cz);
+    parentGroup.add(rail);
+  }
+
+  let pushX = 0;
+  let pushZ = 0;
+  if (direction === 'forward') pushZ = -speed;
+  else if (direction === 'reverse') pushZ = speed;
+  else if (direction === 'left') pushX = -speed;
+  else if (direction === 'right') pushX = speed;
+
+  const runtime: ConveyorBeltRuntime = {
+    id,
+    minX,
+    maxX,
+    minZ,
+    maxZ,
+    y,
+    pushX,
+    pushZ,
+    isTurboForward,
+    texture: tex,
+  };
+  conveyorBelts.push(runtime);
+  return runtime;
+}
+
+/**
+ * Animates Conveyor Belt chevron texture scrolling in the direction of travel.
+ */
+export function updateConveyorBeltsVisuals(conveyorBelts: ConveyorBeltRuntime[], dt: number): void {
+  for (const belt of conveyorBelts) {
+    if (belt.pushZ !== 0) {
+      // Negative pushZ means moving toward -Z (scroll texture forward!)
+      belt.texture.offset.y += (belt.pushZ > 0 ? 1 : -1) * Math.abs(belt.pushZ) * dt * 0.28;
+    } else if (belt.pushX !== 0) {
+      belt.texture.offset.x += (belt.pushX > 0 ? -1 : 1) * Math.abs(belt.pushX) * dt * 0.28;
+    }
+  }
+}
+
+/**
+ * Adds a Disappearing / Flickering Stepping Platform with clear telegraph pulse/blink
+ * before fading out for ~1.5s and popping right back in (fair timing, slowed by Time-Slow!).
+ */
+export function addFlickerPlatform(
+  parentGroup: THREE.Group,
+  surfaces: PlatformSurface[],
+  flickerPlatforms: FlickerPlatformRuntime[],
+  id: string,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+  y: number,
+  phase = 0,
+  cycleDuration = 4.9,
+): FlickerPlatformRuntime {
+  const surfaceIndex = surfaces.length;
+  surfaces.push({
+    minX,
+    maxX,
+    minZ,
+    maxZ,
+    yStart: y,
+    yEnd: y,
+  });
+
+  const width = maxX - minX;
+  const length = maxZ - minZ;
+  const cx = (minX + maxX) * 0.5;
+  const cz = (minZ + maxZ) * 0.5;
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: '#4cf4ff',
+    emissive: '#14b4f0',
+    emissiveIntensity: 1.1,
+    transparent: true,
+    opacity: 0.94,
+    roughness: 0.18,
+  });
+
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 0.95, length), mat);
+  mesh.position.set(cx, y - 0.48, cz);
+
+  const wire = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(width + 0.08, 1.02, length + 0.08)),
+    new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 }),
+  );
+  mesh.add(wire);
+  parentGroup.add(mesh);
+
+  const runtime: FlickerPlatformRuntime = {
+    id,
+    surfaceIndex,
+    mesh,
+    mat,
+    baseY: y,
+    cycleDuration,
+    phase,
+    isSolid: true,
+    isTelegraphing: false,
+  };
+  flickerPlatforms.push(runtime);
+  return runtime;
+}
+
+/**
+ * Updates Flickering Platforms using hazardTime (so Time-Slow Orb slows fadeout!).
+ * Cycle: 2.5s Solid Cyan -> 0.9s Rapid Amber Blink Telegraph -> 1.5s Ghosted/Vanished -> Pop Back!
+ */
+export function updateFlickerPlatforms(
+  surfaces: PlatformSurface[],
+  flickerPlatforms: FlickerPlatformRuntime[],
+  hazardTime: number,
+): boolean {
+  let anyJustStartedTelegraph = false;
+  for (const fp of flickerPlatforms) {
+    const cycle = fp.cycleDuration;
+    const t = ((hazardTime + fp.phase) % cycle + cycle) % cycle;
+    const vanishDur = 1.5;
+    const telegraphDur = 0.9;
+    const solidEnd = Math.max(1.2, cycle - vanishDur - telegraphDur);
+    const telegraphEnd = solidEnd + telegraphDur;
+
+    const surf = surfaces[fp.surfaceIndex];
+    const wasTelegraphing = fp.isTelegraphing;
+
+    if (t < solidEnd) {
+      fp.isSolid = true;
+      fp.isTelegraphing = false;
+      surf.yStart = fp.baseY;
+      surf.yEnd = fp.baseY;
+      fp.mesh.visible = true;
+      fp.mat.color.set('#58f4ff');
+      fp.mat.emissive.set('#14b4f0');
+      fp.mat.emissiveIntensity = 1.05;
+      fp.mat.opacity = 0.94;
+      fp.mesh.scale.set(1, 1, 1);
+    } else if (t < telegraphEnd) {
+      fp.isSolid = true;
+      fp.isTelegraphing = true;
+      if (!wasTelegraphing) anyJustStartedTelegraph = true;
+      surf.yStart = fp.baseY;
+      surf.yEnd = fp.baseY;
+      fp.mesh.visible = true;
+      const blink = Math.sin(hazardTime * 36) > 0;
+      fp.mat.color.set(blink ? '#ffe052' : '#ff5a9c');
+      fp.mat.emissive.set(blink ? '#ff9e14' : '#ff2478');
+      fp.mat.emissiveIntensity = blink ? 1.85 : 0.7;
+      fp.mat.opacity = blink ? 0.92 : 0.42;
+      fp.mesh.scale.set(1, 1, 1);
+    } else {
+      // Vanished for 1.5s — show a faint ghost wireframe outline so kids know where it returns!
+      fp.isSolid = false;
+      fp.isTelegraphing = false;
+      surf.yStart = -80;
+      surf.yEnd = -80;
+      fp.mesh.visible = true;
+      fp.mat.color.set('#8066ff');
+      fp.mat.emissive.set('#4422a8');
+      fp.mat.emissiveIntensity = 0.4;
+      fp.mat.opacity = 0.14;
+      fp.mesh.scale.set(0.94, 0.55, 0.94);
+    }
+  }
+  return anyJustStartedTelegraph;
+}
+
+/**
+ * Adds a bright Pulsing Plasma Pool hazard ring on the floor.
+ * Players jump or jetpack cleanly over it; touching triggers instant friendly respawn!
+ */
+export function addPlasmaPool(
+  parentGroup: THREE.Group,
+  plasmaPools: PlasmaPoolRuntime[],
+  id: string,
+  x: number,
+  y: number,
+  z: number,
+  baseRadius = 3.2,
+  pulseAmp = 0.55,
+  phase = 0,
+): PlasmaPoolRuntime {
+  const poolGroup = new THREE.Group();
+  poolGroup.position.set(x, y + 0.08, z);
+
+  const coreMesh = new THREE.Mesh(
+    new THREE.CircleGeometry(baseRadius * 0.92, 28),
+    new THREE.MeshBasicMaterial({
+      color: '#ff521a',
+      transparent: true,
+      opacity: 0.85,
+    }),
+  );
+  coreMesh.rotation.x = -Math.PI * 0.5;
+  poolGroup.add(coreMesh);
+
+  const innerHot = new THREE.Mesh(
+    new THREE.CircleGeometry(baseRadius * 0.52, 24),
+    new THREE.MeshBasicMaterial({
+      color: '#ffe047',
+      transparent: true,
+      opacity: 0.92,
+    }),
+  );
+  innerHot.rotation.x = -Math.PI * 0.5;
+  innerHot.position.y = 0.03;
+  poolGroup.add(innerHot);
+
+  const ringMesh = new THREE.Mesh(
+    new THREE.TorusGeometry(baseRadius, 0.24, 10, 32),
+    new THREE.MeshBasicMaterial({
+      color: '#ff2f92',
+      transparent: true,
+      opacity: 0.95,
+    }),
+  );
+  ringMesh.rotation.x = Math.PI * 0.5;
+  ringMesh.position.y = 0.16;
+  poolGroup.add(ringMesh);
+
+  parentGroup.add(poolGroup);
+
+  const runtime: PlasmaPoolRuntime = {
+    id,
+    x,
+    y,
+    z,
+    baseRadius,
+    pulseAmp,
+    phase,
+    currentRadius: baseRadius,
+    group: poolGroup,
+    ringMesh,
+    coreMesh,
+  };
+  plasmaPools.push(runtime);
+  return runtime;
+}
+
+/**
+ * Animates pulsing Plasma Pools and updates their active hazard radius.
+ */
+export function updatePlasmaPools(plasmaPools: PlasmaPoolRuntime[], hazardTime: number): void {
+  for (const pool of plasmaPools) {
+    const pulse = Math.sin(hazardTime * 3.1 + pool.phase);
+    pool.currentRadius = pool.baseRadius + pulse * pool.pulseAmp;
+    const scale = pool.currentRadius / pool.baseRadius;
+    pool.ringMesh.scale.set(scale, scale, 1);
+    pool.coreMesh.scale.set(scale * 0.98, scale * 0.98, 1);
+    pool.ringMesh.position.y = 0.18 + Math.max(0, pulse) * 0.24;
+  }
 }
