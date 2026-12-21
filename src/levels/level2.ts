@@ -14,6 +14,7 @@ import type {
   StarSpawn,
   ZoneDefinition,
 } from './types';
+import { addEndOfLevelBarrier, buildCoinSpawns } from './helpers';
 
 /**
  * Level 2 — Rover Ridge
@@ -463,6 +464,14 @@ export function buildLevel2(): BuiltLevel {
   finishBay.add(goalLight);
   group.add(finishBay);
 
+  // Solid Glowing End-of-Level Barrier right behind the Rover Finish Bay!
+  const finishBarrier = addEndOfLevelBarrier(group, goalPosition, 14.0, {
+    primaryColor: '#2cf4ff',
+    accentColor: '#66ff44',
+    backOffset: 12.0,
+    height: 12.5,
+  });
+
   // Neon canyon chevron floor arrows & towering scenic canyon peaks along both sides
   const arrowMat = new THREE.MeshBasicMaterial({
     map: arrowTex,
@@ -632,6 +641,17 @@ export function buildLevel2(): BuiltLevel {
     },
   ];
 
+  const coinSpawns = buildCoinSpawns('l2', [
+    [0, 1.5, -18], [0, 1.5, -24], [0, 1.5, -42], [0, 1.5, -66],
+    [trackCenterXAtZ(-108), 1.5, -108], [trackCenterXAtZ(-126), 1.5, -126],
+    [trackCenterXAtZ(-148), 1.5, -148], [trackCenterXAtZ(-180), 1.5, -180],
+    [trackCenterXAtZ(-208), 1.5, -208], [trackCenterXAtZ(-230), 1.5, -230],
+    [0, 1.5, -254], [0, 1.5, -300], [0, 1.5, -314], [0, 1.5, -370],
+    [trackCenterXAtZ(-402), 1.5, -402], [trackCenterXAtZ(-424), 1.5, -424],
+    [trackCenterXAtZ(-448), 1.5, -448], [trackCenterXAtZ(-474), 1.5, -474],
+    [trackCenterXAtZ(-498), 1.5, -498], [0, getApproxFloorY(-545) + 1.5, -545],
+  ]);
+
   return {
     levelNumber: 2,
     id: 'level-2',
@@ -644,6 +664,7 @@ export function buildLevel2(): BuiltLevel {
     goalPosition,
     goalRadius: 9.8,
     goalLabel: 'ROVER FINISH BAY',
+    finishBarrierZ: finishBarrier.barrierZ,
     totalLength: Math.abs(goalPosition.z),
     zones,
     surfaces,
@@ -652,6 +673,7 @@ export function buildLevel2(): BuiltLevel {
     checkpoints,
     checkpointMarkerFractions: [240 / 638, 380 / 638],
     starSpawns,
+    coinSpawns,
     powerUpSpawns,
     alienSpawns,
     trackCenterXAtZ,
@@ -659,6 +681,7 @@ export function buildLevel2(): BuiltLevel {
     getApproxFloorY,
     getCraterKillY: (z: number) => (z < -560 ? -13.5 : -8.5),
     update(time: number, dt: number) {
+      finishBarrier.update(time);
       for (let i = 0; i < animatedRings.length; i++) {
         animatedRings[i].rotation.z = time * (i % 2 === 0 ? 1.1 : -1.1);
       }

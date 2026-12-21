@@ -15,6 +15,7 @@ import type {
   StarSpawn,
   ZoneDefinition,
 } from './types';
+import { addEndOfLevelBarrier, buildCoinSpawns } from './helpers';
 
 interface SlammingPad {
   surfaceIndex: number;
@@ -629,6 +630,14 @@ export function buildLevel4(): BuiltLevel {
   launchBay.add(padLight);
   group.add(launchBay);
 
+  // Solid Glowing End-of-Level Barrier right behind the Launch Rocket Bay!
+  const finishBarrier = addEndOfLevelBarrier(group, goalPosition, 14.5, {
+    primaryColor: '#ff3de8',
+    accentColor: '#66ff44',
+    backOffset: 14.0,
+    height: 13.0,
+  });
+
   // Floor Arrows
   const arrowMat = new THREE.MeshBasicMaterial({
     map: arrowTex,
@@ -731,6 +740,17 @@ export function buildLevel4(): BuiltLevel {
     },
   ];
 
+  const coinSpawns = buildCoinSpawns('l4', [
+    [0, 1.4, -14], [0, 1.4, -38], [-6.5, 1.4, -56], [6.5, 1.4, -74],
+    [0, 1.4, -104], [0, 1.4, -132], [0, 1.4, -152], [0, 1.4, -198],
+    [6.5, 1.4, -222], [0, 1.4, -248], [0, 1.4, -270],
+    [trackCenterXAtZ(-312), 1.6, -312], [trackCenterXAtZ(-340), 1.6, -340],
+    [trackCenterXAtZ(-370), 1.6, -370], [trackCenterXAtZ(-400), 1.6, -400],
+    [trackCenterXAtZ(-430), 1.6, -430], [trackCenterXAtZ(-460), 1.6, -460],
+    [0, getApproxFloorY(-490) + 1.6, -490], [0, getApproxFloorY(-515) + 1.6, -515],
+    [0, getApproxFloorY(-540) + 1.6, -540],
+  ]);
+
   return {
     levelNumber: 4,
     id: 'level-4',
@@ -743,6 +763,7 @@ export function buildLevel4(): BuiltLevel {
     goalPosition,
     goalRadius: 10.5,
     goalLabel: 'LAUNCH ROCKET',
+    finishBarrierZ: finishBarrier.barrierZ,
     totalLength: Math.abs(goalPosition.z),
     zones,
     surfaces,
@@ -751,6 +772,7 @@ export function buildLevel4(): BuiltLevel {
     checkpoints,
     checkpointMarkerFractions: [142 / 634, 285 / 634],
     starSpawns,
+    coinSpawns,
     powerUpSpawns,
     alienSpawns,
     trackCenterXAtZ,
@@ -795,6 +817,7 @@ export function buildLevel4(): BuiltLevel {
       }
     },
     update(time: number, dt: number) {
+      finishBarrier.update(time);
       for (const gate of laserGates) gate.update(time);
       for (let i = 0; i < animatedRings.length; i++) {
         animatedRings[i].rotation.z = time * (i % 2 === 0 ? 1.1 : -1.1);

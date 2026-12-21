@@ -15,6 +15,7 @@ import type {
   StarSpawn,
   ZoneDefinition,
 } from './types';
+import { addEndOfLevelBarrier, buildCoinSpawns } from './helpers';
 
 /**
  * Test Level 1 — Neon Crater Run
@@ -720,6 +721,13 @@ export function buildLevel1(): BuiltLevel {
 
   group.add(escapeGroup);
 
+  // Solid Glowing End-of-Level Force-Field Barrier right behind the Escape Pad!
+  const finishBarrier = addEndOfLevelBarrier(group, goalPosition, 10.5, {
+    primaryColor: '#2cf4ff',
+    accentColor: '#66ff44',
+    backOffset: 10.5,
+  });
+
   // Decorative glowing crystal clusters lining the entire moon canyon outside the rails
   for (let z = 0; z >= -510; z -= 18) {
     const hw = trackHalfWidthAtZ(z);
@@ -869,6 +877,16 @@ export function buildLevel1(): BuiltLevel {
     },
   ];
 
+  const coinSpawns = buildCoinSpawns('l1', [
+    [0, 1.3, -12], [0, 1.3, -16], [0, 1.3, -20],
+    [-2.5, 1.3, -36], [2.5, 1.3, -52], [0, 1.3, -68],
+    [0, 1.3, -95], [0, 1.3, -124], [-2.0, 1.6, -142],
+    [2.0, 1.6, -180], [0, 1.3, -199], [-3.2, 1.3, -238],
+    [3.2, 1.3, -256], [0, 1.3, -276], [0, 1.3, -308],
+    [-4.5, 1.3, -352], [4.5, 1.3, -372], [0, 1.3, -396],
+    [0, getApproxFloorY(-444) + 1.3, -444], [0, getApproxFloorY(-460) + 1.3, -460],
+  ]);
+
   return {
     levelNumber: 1,
     id: 'level-1',
@@ -881,6 +899,7 @@ export function buildLevel1(): BuiltLevel {
     goalPosition,
     goalRadius: 6.2,
     goalLabel: 'ESCAPE PAD',
+    finishBarrierZ: finishBarrier.barrierZ,
     totalLength: Math.abs(goalPosition.z),
     zones,
     surfaces,
@@ -889,12 +908,14 @@ export function buildLevel1(): BuiltLevel {
     checkpoints,
     checkpointMarkerFractions: [205 / 514, 315 / 514],
     starSpawns,
+    coinSpawns,
     powerUpSpawns,
     alienSpawns,
     trackHalfWidthAtZ,
     getApproxFloorY,
     getCraterKillY: (z: number) => (z < -430 ? -15.5 : -7.5),
     update(time: number, dt: number) {
+      finishBarrier.update(time);
       for (const gate of laserGates) {
         gate.update(time);
       }

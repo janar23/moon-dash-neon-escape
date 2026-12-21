@@ -16,6 +16,7 @@ import type {
   StarSpawn,
   ZoneDefinition,
 } from './types';
+import { addEndOfLevelBarrier, buildCoinSpawns } from './helpers';
 
 /**
  * Level 3 — Crystal Laser Caves
@@ -661,6 +662,13 @@ export function buildLevel3(): BuiltLevel {
   exitGroup.add(exitLight);
   group.add(exitGroup);
 
+  // Solid Glowing End-of-Level Barrier right behind the Surface Airlock!
+  const finishBarrier = addEndOfLevelBarrier(group, goalPosition, 10.5, {
+    primaryColor: '#2cf4ff',
+    accentColor: '#28ffb8',
+    backOffset: 10.0,
+  });
+
   // Bright cave floor guide arrows
   const arrowMat = new THREE.MeshBasicMaterial({
     map: arrowTex,
@@ -813,6 +821,14 @@ export function buildLevel3(): BuiltLevel {
     },
   ];
 
+  const coinSpawns = buildCoinSpawns('l3', [
+    [0, 1.3, -14], [0, 1.3, -34], [0, 1.3, -58], [0, 1.3, -82],
+    [-6.2, 1.3, -112], [6.2, 1.3, -134], [-5.5, 1.3, -162], [6.0, 1.3, -190],
+    [0, 1.3, -212], [0, 1.3, -236], [3.5, 1.3, -258], [-3.5, 1.3, -278],
+    [0, 1.3, -304], [0, 1.3, -326], [-3.5, 5.1, -378], [3.5, 8.9, -395],
+    [-3.5, 12.9, -413], [3.5, 17.1, -431], [0, 21.3, -478], [0, 21.3, -514],
+  ]);
+
   return {
     levelNumber: 3,
     id: 'level-3',
@@ -825,6 +841,7 @@ export function buildLevel3(): BuiltLevel {
     goalPosition,
     goalRadius: 6.8,
     goalLabel: 'SURFACE AIRLOCK',
+    finishBarrierZ: finishBarrier.barrierZ,
     totalLength: Math.abs(goalPosition.z),
     zones,
     surfaces,
@@ -835,12 +852,14 @@ export function buildLevel3(): BuiltLevel {
     checkpoints,
     checkpointMarkerFractions: [220 / 542, 350 / 542],
     starSpawns,
+    coinSpawns,
     powerUpSpawns,
     alienSpawns,
     trackHalfWidthAtZ,
     getApproxFloorY,
     getCraterKillY: () => -12.0,
     update(time: number, dt: number) {
+      finishBarrier.update(time);
       for (const wall of movingWalls) wall.update(time);
       for (const gate of laserGates) gate.update(time);
       for (let i = 0; i < animatedRings.length; i++) {
